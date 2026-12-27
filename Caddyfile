@@ -1,0 +1,51 @@
+﻿:{$PORT:8080} {
+  root * /srv
+  encode gzip zstd
+
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+    Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+  }
+
+  @immutable path /_astro/*
+  header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+  @mediaVersioned {
+    path /images/* /heroes/* /brand/* /media/*
+    query v=*
+  }
+  header @mediaVersioned Cache-Control "public, max-age=31536000, immutable"
+
+  @mediaUnversioned {
+    path /images/* /heroes/* /brand/* /media/*
+    not query v=*
+  }
+  header @mediaUnversioned Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+
+  redir /cluster/blossomville-townhouse/ /hunian/ 302
+  redir /cluster/sherwood/ /hunian/ 302
+  redir /cluster/pinewood-redwood/ /hunian/ 302
+  redir /cluster/sommerville/ /hunian/ 302
+  redir /cluster/springville/ /hunian/ 302
+  redir /cluster/tradepoint/ /komersial/ 302
+
+  handle /api/* {
+    reverse_proxy {$API_PROXY_TARGET:https://backend-tki-production.up.railway.app} {
+      header_up Host {upstream_hostport}
+    }
+  }
+
+  handle {
+    file_server
+    try_files {path} {path}/index.html =404
+  }
+
+  handle_errors {
+    rewrite * /404.html
+    file_server
+  }
+}
