@@ -1,0 +1,124 @@
+---
+import { navigation, booking } from '../data/navigation';
+const {currentPath} = Astro.props as { currentPath:string };
+const active = (href:string) => (href==='/' ? currentPath==='/' : currentPath.startsWith(href)) ? 'page' : undefined;
+---
+<header class="home-nav" data-scenic={navigation.some(link=>link.href===Astro.url.pathname.replace(/\/?$/, '/')) ? 'true' : undefined}>
+  <a class="home-brand" href="/" aria-label="Taman Kopo Indah V, Beranda"><img src="/brand/tki-mark.webp" srcset="/brand/tki-mark-small.webp 1x, /brand/tki-mark.webp 2x" width="36" height="40" alt=""/><span class="brand-name">Taman Kopo<br/>Indah V</span></a>
+  <nav class="home-nav-links" aria-label="Navigasi utama">
+    {navigation.map(({title,href})=><a href={href} aria-current={active(href)}>{title}</a>)}
+  </nav>
+  <div class="home-nav-actions">
+    <a class="home-nav-cta" href={booking} target="_blank" rel="noopener" aria-label="Atur kunjungan" title="Atur kunjungan">Atur kunjungan<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12.5 5 2.5 2.5 4.5-4.5"/></svg></a>
+    <button type="button" class="home-burger" aria-label="Buka menu" aria-haspopup="dialog" aria-controls="mobile-menu" aria-expanded="false"><span>Menu</span><i></i><i></i></button>
+  </div>
+</header>
+<dialog id="mobile-menu" class="home-drawer" data-lenis-prevent aria-label="Menu navigasi" aria-modal="true" closedby="closerequest" inert>
+  <div class="drawer-body">
+    <nav class="drawer-links" aria-label="Navigasi ponsel">
+      {navigation.map(({title,href})=><a href={href} aria-current={active(href)}>{title}<svg class="nav-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>)}
+    </nav>
+    <a class="drawer-cta" href={booking} target="_blank" rel="noopener">Atur kunjungan <svg class="nav-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+  </div>
+</dialog>
+<div class="drawer-shade" aria-hidden="true"></div>
+<script>
+  const header=document.querySelector<HTMLElement>('.home-nav')!;
+  const menu=document.querySelector<HTMLDialogElement>('.home-drawer')!;
+  const body=menu.querySelector<HTMLElement>('.drawer-body')!;
+  const trigger=header.querySelector('button')!;
+  const first=menu.querySelector('a')!;
+  const last=menu.querySelector<HTMLAnchorElement>('.drawer-cta')!;
+  const shade=document.querySelector<HTMLElement>('.drawer-shade')!;
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+  // Watch a narrow band at the text baseline without reading layout on each scroll.
+  const darkSections=document.querySelectorAll<HTMLElement>('.page-hero,.estate-dark,[data-panels]');
+  const footer=document.querySelector('.tki-footer');
+  // On tall screens a compact footer never reaches the header's baseline.
+  // Fade the fixed controls when the footer links come into view instead.
+  if(footer) new IntersectionObserver(([entry])=>{
+    header.toggleAttribute('data-footer',entry.isIntersecting);
+  },{rootMargin:'0px 0px -88px'}).observe(footer);
+  let toneObserver:IntersectionObserver | undefined;
+  function observeTone() {
+    toneObserver?.disconnect();
+    const middle=Math.round(parseFloat(getComputedStyle(header).getPropertyValue("--nav-height")) / 2);
+    const active=new Set<Element>();
+    toneObserver=new IntersectionObserver(entries=>{
+      for(const entry of entries) {
+        if(entry.isIntersecting) active.add(entry.target);
+        else active.delete(entry.target);
+      }
+      header.toggleAttribute('data-scenic',active.size>0);
+    },{rootMargin:'-'+middle+'px 0px -'+Math.max(0,innerHeight-middle-2)+'px 0px'});
+    darkSections.forEach(section=>toneObserver!.observe(section));
+  }
+  if(darkSections.length) {
+    // Measure the header after the first layout instead of forcing a full
+    // style recalculation while the parser is still setting up the page.
+    const ready=new ResizeObserver(()=>{
+      ready.disconnect();
+      observeTone();
+      window.addEventListener('resize',observeTone,{passive:true});
+    });
+    ready.observe(header);
+  }
+  function open() {
+    if (menu.open && !menu.classList.contains('is-closing')) return;
+    menu.classList.remove('is-closing');
+    menu.inert=false;
+    if (!menu.open) menu.show();
+    header.classList.add('is-menu-open');
+    trigger.setAttribute('aria-expanded','true');
+    trigger.setAttribute('aria-label','Tutup menu');
+    window.dispatchEvent(new CustomEvent('tki:menu',{detail:true}));
+    menu.classList.add('is-visible');
+  }
+  function hide() {
+    if(!menu.open || menu.classList.contains('is-closing')) return;
+    menu.classList.add('is-closing');
+    menu.classList.remove('is-visible');
+    header.classList.remove('is-menu-open');
+    trigger.setAttribute('aria-expanded','false');
+    trigger.setAttribute('aria-label','Buka menu');
+    const morph=menu.getAnimations().find(a=>'transitionProperty' in a && a.transitionProperty==='transform');
+    if (reduced.matches || !morph) menu.close();
+    else {
+      const finish=()=>{ if(menu.open && menu.classList.contains('is-closing')) menu.close(); };
+      morph.finished.then(finish,finish);
+    }
+  }
+  trigger.onclick=()=>{ if (menu.open && !menu.classList.contains('is-closing')) hide(); else open(); };
+  menu.onclose=()=>{
+    menu.classList.remove('is-visible','is-closing');
+    header.classList.remove('is-menu-open');
+    menu.inert=true;
+    if (body.scrollTop) body.scrollTop=0;
+    trigger.setAttribute('aria-expanded','false');
+    trigger.setAttribute('aria-label','Buka menu');
+    window.dispatchEvent(new CustomEvent('tki:menu',{detail:false}));
+    trigger.focus({preventScroll:true});
+  };
+  menu.oncancel=e=>{e.preventDefault();hide();};
+  last.onclick=hide;
+  shade.onclick=hide;
+  menu.onkeydown=e=>{
+    if (e.key==='Escape') { e.preventDefault(); hide(); return; }
+    if (e.key!=='Tab') return;
+    if (e.shiftKey && document.activeElement===first) { e.preventDefault(); trigger.focus(); }
+    else if (!e.shiftKey && document.activeElement===last) { e.preventDefault(); trigger.focus(); }
+  };
+  header.addEventListener('keydown',e=>{
+    if (!menu.open || menu.classList.contains('is-closing')) return;
+    if (e.key==='Escape') { e.preventDefault(); hide(); return; }
+    if (e.key!=='Tab') return;
+    if (e.shiftKey && document.activeElement===trigger) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement===trigger) { e.preventDefault(); first.focus(); }
+  });
+  document.addEventListener('focusin',e=>{
+    const target=e.target as Node;
+    if(menu.open && !menu.contains(target) && !header.contains(target)) trigger.focus({preventScroll:true});
+  });
+  matchMedia('(min-width:901px)').addEventListener('change',e=>{if(e.matches && menu.open)menu.close();});
+  window.addEventListener('pagehide',()=>{if(menu.open)menu.close();});
+</script>

@@ -1,0 +1,12 @@
+.astro/
+archive/
+backend/data/
+backend/dist/
+backend/target/
+frontend/dist/
+frontend/.astro/
+**/node_modules/
+**/.env*
+**/*.log
+**/*.sqlite*
+assets/

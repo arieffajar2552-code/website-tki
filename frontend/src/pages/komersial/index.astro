@@ -1,0 +1,37 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import { heroAssets } from '../../data/heroes';
+import UnitDirectory from '../../components/UnitDirectory.astro';
+import Photo from '../../components/Photo.astro';
+import PhotoPanels from '../../components/PhotoPanels.astro';
+import { shops, clusterUrl } from '../../data/estate';
+import '../../styles/estate.css';
+const [pine]=shops;
+const panels = [
+  {file:'soho-kafe',title:'Kafe',text:'Area duduk dan meja layanan di lantai dasar.'},
+  {file:'soho-bersama',title:'Ruang kerja bersama',text:'Meja panjang untuk bekerja dan berdiskusi.'},
+  {file:'soho-kantor',title:'Kantor',text:'Ruang rapat dengan cahaya alami dari jendela.'},
+  {file:'soho-makan',title:'Hunian',text:'Ruang makan dan dapur untuk keluarga.'},
+];
+---
+<SiteLayout title="Komersial" description={pine.description}>
+  <PageHero {...heroAssets.komersial} label="Komersial" title={pine.name} description="Ruang usaha dan hunian dua lantai dengan akses langsung ke tol, keamanan 24 jam, dan area parkir luas." action="Lihat rincian" href="#lokasi-usaha" />
+  <section class="estate-block estate-twocol" id="lokasi-usaha">
+    <div data-scroll-reveal>
+      <h2 class="estate-title">Small Office<br/>Home Office</h2>
+      <p class="estate-copy">{pine.description}</p>
+      <div class="estate-line">
+        <a class="estate-link" href={clusterUrl(pine)}>Lihat {pine.name}</a>
+        <a class="estate-link" href="/brosur/#pinewood">Brosur Pinewood</a>
+      </div>
+    </div>
+    <a class="estate-frame" href={clusterUrl(pine)} data-scroll-reveal="gallery"><Photo file="soho-sudut" alt="Fasad S.O.H.O. Pinewood di sudut jalan"/></a>
+  </section>
+  <UnitDirectory commercial />
+  <PhotoPanels id="interior" title="Pilihan tata ruang" intro="Contoh penataan lantai dasar dan ruang tinggal di S.O.H.O. Pinewood." panels={panels}/>
+</SiteLayout>
+<style>
+  #lokasi-usaha .estate-frame { aspect-ratio:1.05 }
+  #lokasi-usaha :global(img) { object-position:50% 73% }
+</style>

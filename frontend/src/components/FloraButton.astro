@@ -1,0 +1,31 @@
+---
+interface Props { map?: 'area' | 'block'; compact?:boolean; x?:number; y?:number }
+const {map,compact,x,y} = Astro.props;
+---
+<button type="button" class:list={['flora-entry',{pin:map,compact}]} data-flora={map || 'detail'}
+  style={x!=null && y!=null ? {left:x/9.6+'%',top:y/6.78+'%'} : undefined}
+  aria-label={map?'Gardenville 3D':compact?'Flora 3D':'Lihat 3D tipe Flora'}
+  aria-haspopup="dialog" aria-controls="flora-tour" hidden>
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true">
+    <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>
+  </svg>
+  {map?'Gardenville 3D':compact?'Flora 3D':'Lihat 3D'}
+</button>
+<style>
+  .flora-entry[hidden] { display:none }
+  .flora-entry { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:44px; padding:0 18px; background:var(--forest); color:white; font-size:14px; font-weight:540; line-height:1; letter-spacing:-.01em; border-radius:30px; white-space:nowrap; transition:background .25s,color .25s }
+  .flora-entry svg { color:#99f18e }
+  .flora-entry:hover { background:#31583f }
+  .compact { background:transparent; color:inherit; padding:0; height:38px; border-radius:0; border-bottom:1px solid var(--rule) }
+  .compact svg { color:#356745 }
+  .compact:hover { color:#356745; background:transparent }
+  .pin { position:absolute; left:43.25%; top:14.9%; transform:translate(-50%,-50%); min-width:14%; border:1.5px solid white; box-shadow:0 4px 14px #0920164a; z-index:1 }
+  .pin:focus-visible { outline:3px solid #fff; outline-offset:3px }
+  [data-flora="block"] { left:57.6%; top:36.4%; transform:translate(-50%,calc(-100% - 14px)); min-width:0 }
+  [data-flora="block"]::after { position:absolute; content:""; background:#79ef8b; border:2px solid var(--forest); border-radius:50%; width:10px; height:10px; left:50%; top:calc(100% + 14px); transform:translate(-50%,-50%); box-shadow:0 0 0 4px #ffffffad }
+  .pin::before { content:""; position:absolute; inset:-6px 0 }
+  @media(max-width:760px) {
+    .pin { height:34px; padding:0 11px; gap:6px; font-size:12px }
+    .pin svg { width:16px }
+  }
+</style>

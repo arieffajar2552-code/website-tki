@@ -1,0 +1,43 @@
+/* Keep link geometry fixed as the colour rises behind the label. */
+.home-page :is(a[href="/kontak/"]:not(.home-nav-links a, .hero-actions a, .tki-footer a, .drawer-links a), .home-contact-section a,
+  .contact-socials a, .contact-email-line > a, .contact-office-phone, .contact-primary,
+  .hero-book[href="#tulis-pesan"], .drawer-cta) {
+  position: relative;
+  isolation: isolate;
+  transition: color .16s ease, border-color .25s ease;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: var(--fill-inset, -3px -7px);
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 6px;
+    background: #24543e;
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform .32s var(--ease);
+  }
+
+  &:is(:focus-visible, :active) {
+    --contact-text: #fff;
+    color: var(--contact-text);
+    &::before { transform: scaleY(1) }
+  }
+  @media (hover: hover) {
+    &:hover {
+      --contact-text: #fff;
+      color: var(--contact-text);
+      text-decoration: none;
+      &::before { transform: scaleY(1) }
+    }
+  }
+}
+
+.home-contact-section .home-info-link { --fill-inset: 0 -10px -1px }
+.contact-socials a { --fill-inset: 3px -10px }
+.contact-email-line > a { --fill-inset: -5px -6px }
+.home-page :is(.drawer-cta, .contact-primary, .hero-book[href="#tulis-pesan"]) {
+  --fill-inset: -1px;
+  &::before { border-radius: inherit }
+}

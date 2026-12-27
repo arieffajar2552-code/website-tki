@@ -1,0 +1,64 @@
+---
+import { films } from '../data/films';
+---
+<div class="cinema" id="film-room" hidden>
+  <video controls playsinline preload="none" aria-label="Video Taman Kopo Indah"></video>
+  <button class="close" type="button" aria-label="Kembali ke foto">✕</button>
+  <div class="playlist" aria-label="Pilihan video" role="group">
+    {Object.entries(films).map(([id,film])=><button type="button" data-file={film.video || '/media/'+id+'.mp4'} data-image={film.poster}>
+      <span>{film.title}</span><small>{film.duration}</small>
+    </button>)}
+  </div>
+</div>
+<script>
+  import { playInline,releaseVideo } from '../scripts/inline-video';
+  const room=document.querySelector<HTMLElement>('#film-room')!;
+  const gallery=room.closest('figure')!;
+  const player=room.querySelector('video')!;
+  const choices=room.querySelectorAll<HTMLButtonElement>('[data-file]');
+  const trigger=document.querySelector<HTMLAnchorElement>('.open-film')!;
+  function play(item:HTMLButtonElement) {
+    choices.forEach(button=>button.setAttribute('aria-pressed',String(item===button)));
+    player.setAttribute('aria-label',item.querySelector('span')!.textContent!);
+    playInline(player,item.dataset.file!,item.dataset.image!);
+  }
+  function toggle() {
+    const open=room.hasAttribute('hidden');
+    room.hidden=!open;
+    gallery.classList.toggle('show-film',open);
+    trigger.setAttribute('aria-expanded',String(open));
+    trigger.querySelector('span')!.textContent=open?'Lihat foto':'Tonton video';
+    if(open) {
+      play(choices[0]);
+      player.focus({preventScroll:true});
+      if (matchMedia('(max-width:850px)').matches)
+        room.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+    } else {
+      releaseVideo(player);
+      trigger.focus({preventScroll:true});
+    }
+  }
+  trigger.onclick=e=>{
+    if(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    toggle();
+  };
+  choices.forEach(button=>button.onclick=()=>play(button));
+  room.querySelector<HTMLButtonElement>('.close')!.onclick=toggle;
+</script>
+<style>
+  .cinema { border-radius:var(--photo-radius); overflow:hidden; position:relative; color:white; background:#0c110e }
+  video { display:block; width:100%; aspect-ratio:1.52; object-fit:cover }
+  video:fullscreen { width:100%; height:100%; object-fit:cover; max-height:none }
+  .close { position:absolute; top:10px; right:10px; background:#0009; width:42px; height:42px; border-radius:50% }
+  .playlist { display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)) }
+  .playlist button { color:#d6dfd8; display:flex; align-items:center; font-size:13px; padding:14px 4px; flex-direction:column; gap:4px; border-top:2px solid transparent }
+  .playlist button[aria-pressed=true] { background:#ffffff0c; color:#e0f2c9; border-color:currentColor }
+  .cinema :focus-visible { outline-color:white; outline-offset:-4px }
+  @media(max-width:850px) { video { aspect-ratio:1.18 } }
+  @media(max-width:600px) {
+    video { aspect-ratio:4/5; max-height:58svh }
+    .playlist { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .playlist button { font-size:12px; padding:10px 4px }
+  }
+</style>

@@ -1,0 +1,11 @@
+---
+import ImageViewer from './ImageViewer.astro';
+import FloraButton from './FloraButton.astro';
+import FloraTour from './FloraTour.astro';
+interface Props { flora?:boolean }
+const { flora } = Astro.props;
+---
+<ImageViewer>
+  {flora && <><FloraButton map="area"/><FloraButton map="block"/></>}
+</ImageViewer>
+{flora && <FloraTour />}

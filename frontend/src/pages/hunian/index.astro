@@ -1,0 +1,36 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import { heroAssets } from '../../data/heroes';
+import ClusterRail from '../../components/ClusterRail.astro';
+import AreaMap from '../../components/AreaMap.astro';
+import PhotoPanels from '../../components/PhotoPanels.astro';
+import UnitDirectory from '../../components/UnitDirectory.astro';
+import CompareHomes from '../../components/CompareHomes.astro';
+import PlanViewer from '../../components/PlanViewer.astro';
+import ReadingList from '../../components/ReadingList.astro';
+import { picks } from '../../data/estate';
+import '../../styles/estate.css';
+
+const panels = [
+  {file:'elara-dapur',title:'Dapur',text:'Elara, Gardenville'},
+  {file:'calista-keluarga',title:'Ruang keluarga',text:'Calista, Gardenville'},
+  {file:'peony-kerja',title:'Ruang kerja',text:'Peony C, Gardenville'},
+  {file:'grand-utama',title:'Kamar utama',text:'Alpine, Grand Sommerville'},
+];
+---
+<SiteLayout title="Hunian" description="Pilihan rumah di kawasan Taman Kopo Indah V, Bandung Selatan.">
+  <PageHero
+    {...heroAssets.hunian}
+    title="Hunian" description="Rumah satu dan dua lantai di Gardenville dan Grand Sommerville."
+    action="Pilih klaster"
+    href="#klaster"
+  />
+  <ClusterRail />
+  <AreaMap embedded />
+  <UnitDirectory />
+  <CompareHomes />
+  <PhotoPanels id="interior" title="Interior rumah" intro="Lihat penataan ruang di empat tipe rumah." panels={panels} />
+  <PlanViewer flora />
+  <ReadingList title="Sebelum memilih rumah" items={[picks.survey,picks.interior,picks.choices]} />
+</SiteLayout>

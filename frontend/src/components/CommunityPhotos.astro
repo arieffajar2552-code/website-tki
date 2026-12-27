@@ -1,0 +1,132 @@
+---
+import DeferredSource from './DeferredSource.astro';
+import RailControls from './RailControls.astro';
+import { photo } from '../data/estate';
+import { catalogData } from '../data/source';
+const fallbackItems = [
+  {title:'Pemeriksaan unit', start:0, file:''},
+  {title:'Penandatanganan dokumen', start:9, file:'pengunjung-mengisi-formulir'},
+  {title:'Penyerahan kunci', start:13, file:'konsultasi-pengunjung'},
+  {title:'Kunjungan rumah contoh', file:'acara-pengunjung-02'},
+  {title:'Konsultasi dengan tim pemasaran', file:'konsultasi-marketing'},
+  {title:'Pertemuan dengan pengunjung', file:'acara-pengunjung-01'},
+];
+const items = catalogData.handoverChapters?.length
+  ? catalogData.handoverChapters.map(c => ({
+      title: c.title,
+      start: c.video_slug ? (c.start_seconds ?? 0) : undefined,
+      file: c.image_key,
+    }))
+  : fallbackItems;
+---
+<section class="estate-dark" id="pertemuan" aria-labelledby="community-heading">
+  <div class="estate-head" data-scroll-reveal>
+    <h2 class="estate-title" id="community-heading">Kunjungan dan <strong>serah terima unit</strong></h2>
+    <RailControls target="serah-terima" label="Dokumentasi"/>
+  </div>
+  <div id="serah-terima" class="chapters" data-lenis-prevent-horizontal data-scroll-reveal>
+    {items.map(({title,start,file})=>{
+      const isDirect = !file || file.startsWith('/') || file.startsWith('http');
+      const pic = isDirect ? file : (file.includes('/') ? file : 'beranda/galeri-kegiatan/'+file);
+      const src480 = file ? (isDirect ? file : photo(pic,480)) : '/media/tradepoint-unit.webp';
+      return <figure>
+        <picture>
+          <DeferredSource/>
+          <img src={src480}
+          srcset={file && !isDirect ? photo(pic,480)+' 480w, '+photo(pic,960)+' 960w' : undefined}
+          sizes={file && !isDirect ? '(max-width:760px) 80vw, (max-width:940px) 42vw, 30vw' : undefined}
+          alt="" loading="lazy" decoding="async" width="480" height="720" />
+        </picture>
+        <figcaption>{title}</figcaption>
+        {start!==undefined && <>
+          <a href={'/media/tradepoint.mp4#t='+start} aria-label={'Putar video serah terima Tradepoint mulai dari '+title.toLowerCase()} data-astro-prefetch="false">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M7 4.5a1 1 0 0 1 1.5-.86l12 7.5a1 1 0 0 1 0 1.72l-12 7.5A1 1 0 0 1 7 19.5Z"/></svg>
+            <span>00:{String(start).padStart(2,'0')}</span>
+          </a>
+          <video hidden controls playsinline preload="none" aria-label={'Serah terima Tradepoint · '+title}></video>
+          <button hidden type="button" aria-label="Tutup video">✕</button>
+        </>}
+      </figure>;
+    })}
+  </div>
+</section>
+<script>
+  import { playInline,releaseVideo } from '../scripts/inline-video';
+  let closeCurrent:(()=>void) | undefined;
+  for(const link of document.querySelectorAll<HTMLAnchorElement>('#serah-terima a')) {
+    const frame=link.closest('figure')!;
+    const player=frame.querySelector('video')!;
+    const close=frame.querySelector('button')!;
+    function reset() {
+      releaseVideo(player);
+      link.hidden=false;
+      player.hidden=close.hidden=true;
+      closeCurrent=undefined;
+    }
+    link.onclick=event=>{
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      closeCurrent?.();
+      closeCurrent=reset;
+      link.hidden=true;
+      player.hidden=close.hidden=false;
+      playInline(player,link.href,frame.querySelector('img')!.currentSrc);
+      player.focus({preventScroll:true});
+    };
+    close.onclick=()=>{ reset(); link.focus({preventScroll:true}); };
+    player.onended=()=>{ if(!document.fullscreenElement) reset(); };
+  }
+</script>
+<style>
+  section {
+    --green:#113e31;
+    margin:clamp(32px,4vw,74px) var(--side) 0; padding:clamp(28px,3.2vw,66px);
+    background:var(--green); color:white; border-radius:clamp(24px,2.5vw,42px);
+  }
+  .estate-head { align-items:center }
+  h2 { font-weight:400 }
+  strong { font-weight:720 }
+  .chapters {
+    display:flex; gap:2%; overflow-x:auto; scrollbar-width:none;
+    scroll-snap-type:x mandatory; overscroll-behavior-inline:contain;
+  }
+  .chapters::-webkit-scrollbar { display:none }
+  figure {
+    --pad:clamp(18px,2vw,38px);
+    position:relative; flex:0 0 32%; margin:0; background:#14221f; color:white;
+    scroll-snap-align:start; aspect-ratio:.87; overflow:hidden; border-radius:var(--photo-radius);
+  }
+  a:focus-visible,button:focus-visible { outline:3px solid white; outline-offset:-5px }
+  img,video,a { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+  video:fullscreen { border-radius:0; object-fit:cover }
+  figcaption {
+    position:absolute; inset:auto 0 0; padding:30% var(--pad) var(--pad);
+    background:linear-gradient(transparent,#030c0af0);
+    font-size:clamp(20px,1.85vw,36px); letter-spacing:-.04em; font-weight:550; line-height:1.17;
+  }
+  a:not([hidden]) {
+    display:flex; gap:10px; padding:var(--pad); align-items:flex-start;
+    font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; line-height:44px;
+    background:linear-gradient(#041210a6,transparent 36%);
+  }
+  button { position:absolute; top:8px; right:8px; width:40px; height:40px; background:#0009; border-radius:50% }
+  svg { padding:12px; width:44px; height:44px; background:#e9f7ec; color:var(--green); border-radius:50% }
+  @media(hover:hover) and (prefers-reduced-motion:no-preference) {
+    img { transition:transform .85s var(--ease) }
+    figure:hover img { transform:scale(1.04) }
+    a:hover svg { background:white }
+  }
+  @media(max-width:940px) {
+    section { padding:24px }
+    figure { flex-basis:43% }
+  }
+  @media(max-width:760px) {
+    section { padding:28px 16px 16px; margin-inline:12px }
+    .estate-head { margin:0 4px 22px; align-items:flex-start; flex-direction:row; gap:8px }
+    h2 { font-size:clamp(25px,6.9vw,36px) }
+    strong { display:block }
+    .chapters { gap:10px }
+    figure { flex-basis:85%; aspect-ratio:.78 }
+  }
+  @media(max-width:430px) { .estate-head { flex-direction:column; gap:18px } }
+</style>
