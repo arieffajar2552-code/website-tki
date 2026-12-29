@@ -26,6 +26,11 @@
   }
   header @mediaUnversioned Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
 
+  @html {
+    not path /_astro/* /images/* /heroes/* /brand/* /media/* /api/*
+  }
+  header @html Cache-Control "public, max-age=0, must-revalidate"
+
   redir /cluster/blossomville-townhouse/ /hunian/ 302
   redir /cluster/sherwood/ /hunian/ 302
   redir /cluster/pinewood-redwood/ /hunian/ 302

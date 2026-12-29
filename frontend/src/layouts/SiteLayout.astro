@@ -46,9 +46,11 @@ const ogImageUrl = new URL(ogImage, Astro.site);
     <script>
       import { initializeScrollReveals } from '../scripts/scroll-reveal';
       import { initializeSmoothScroll } from '../scripts/smooth-scroll';
+      import { initializeLiveSync } from '../scripts/live-sync';
       const stopReveals = initializeScrollReveals();
       const stopScrolling = initializeSmoothScroll();
-      if (import.meta.hot) import.meta.hot.dispose(() => { stopReveals(); stopScrolling(); });
+      const stopLiveSync = initializeLiveSync();
+      if (import.meta.hot) import.meta.hot.dispose(() => { stopReveals(); stopScrolling(); stopLiveSync(); });
     </script>
   </body>
 </html>
