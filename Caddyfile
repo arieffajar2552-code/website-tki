@@ -1,5 +1,8 @@
-﻿:{$PORT:8080} {
-  root * /srv
+﻿{
+  auto_https off
+}
+
+:{$PORT:8080} {
   encode gzip zstd
 
   header {
@@ -9,6 +12,7 @@
     Permissions-Policy "camera=(), microphone=(), geolocation=()"
     Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
     Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    -Server
   }
 
   @immutable path /_astro/*
@@ -26,11 +30,6 @@
   }
   header @mediaUnversioned Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
 
-  @html {
-    not path /_astro/* /images/* /heroes/* /brand/* /media/* /api/*
-  }
-  header @html Cache-Control "public, max-age=0, must-revalidate"
-
   redir /cluster/blossomville-townhouse/ /hunian/ 302
   redir /cluster/sherwood/ /hunian/ 302
   redir /cluster/pinewood-redwood/ /hunian/ 302
@@ -44,13 +43,13 @@
     }
   }
 
-  handle {
+  @staticAssets path /_astro/* /images/* /heroes/* /brand/* /media/* /favicon.ico /robots.txt
+  handle @staticAssets {
+    root * /app/frontend/dist/client
     file_server
-    try_files {path} {path}/index.html =404
   }
 
-  handle_errors {
-    rewrite * /404.html
-    file_server
+  handle {
+    reverse_proxy http://127.0.0.1:4321
   }
 }

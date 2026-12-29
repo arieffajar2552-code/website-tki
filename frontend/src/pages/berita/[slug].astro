@@ -8,8 +8,11 @@ import '../../styles/estate.css';
 export function getStaticPaths() {
   return articles.map(article => ({params:{ slug:article.slug }, props:{article}}));
 }
-interface Props {article: Article}
-const {article} = Astro.props;
+interface Props {article?: Article}
+const article = Astro.props.article ?? articles.find(item => item.slug === Astro.params.slug);
+if (!article) {
+  return Astro.rewrite('/404/');
+}
 const related = articles.filter(item => item.slug!==article.slug)
   .sort((a,b)=>Number(b.category===article.category)-Number(a.category===article.category)).slice(0,3);
 const source = article.external_source_url || article.blocks.map(b=>b.text.match(/https:\/\/bandung\.kompas\.com\/[^\s#]+/)?.[0]).find(Boolean);

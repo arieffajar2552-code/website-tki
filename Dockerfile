@@ -9,18 +9,29 @@ COPY frontend ./frontend
 COPY shared ./shared
 COPY scripts ./scripts
 
-ARG API_URL=""
-ARG PUBLIC_API_URL=""
 ARG SITE_URL="https://website-tki-production.up.railway.app"
-ENV API_URL=$API_URL
-ENV PUBLIC_API_URL=$PUBLIC_API_URL
 ENV SITE_URL=$SITE_URL
+ENV ASTRO_OUTPUT=server
 
-RUN npm run check --workspace frontend && npm run build --workspace frontend && node scripts/check-site.mjs
+RUN npm run check --workspace frontend && npm run build --workspace frontend
 
-FROM caddy:2-alpine AS runtime
+FROM node:26-alpine AS runtime
+WORKDIR /app/frontend
+
+COPY --from=caddy:2-alpine /usr/bin/caddy /usr/bin/caddy
+COPY --from=builder /app/package.json /app/package.json
+COPY --from=builder /app/node_modules /app/node_modules
+COPY --from=builder /app/frontend/package.json ./package.json
+COPY --from=builder /app/frontend/dist ./dist
+COPY --from=builder /app/frontend/public ./public
+COPY --from=builder /app/shared /app/shared
 COPY Caddyfile /etc/caddy/Caddyfile
-COPY --from=builder /app/frontend/dist /srv
+COPY start.sh /app/start.sh
+RUN sed -i 's/\r$//' /app/start.sh && chmod +x /app/start.sh
+
 ENV PORT=8080
+ENV API_URL=https://backend-tki-production.up.railway.app
+ENV API_PROXY_TARGET=https://backend-tki-production.up.railway.app
+ENV SITE_URL=https://website-tki-production.up.railway.app
 EXPOSE 8080
-CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+CMD ["/app/start.sh"]

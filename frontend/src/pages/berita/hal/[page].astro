@@ -18,12 +18,20 @@ export function getStaticPaths() {
 }
 
 interface Props {
-  page: number;
-  totalPages: number;
-  items: Article[];
+  page?: number;
+  totalPages?: number;
+  items?: Article[];
 }
 
-const { page, totalPages, items } = Astro.props;
+const pageSize = 12;
+const computedTotalPages = Math.max(1, Math.ceil(articles.length / pageSize));
+const rawPage = Astro.props.page ?? Number(Astro.params.page);
+if (!Number.isInteger(rawPage) || rawPage < 1 || rawPage > computedTotalPages) {
+  return Astro.rewrite('/404/');
+}
+const page = rawPage;
+const totalPages = Astro.props.totalPages ?? computedTotalPages;
+const items = Astro.props.items ?? articles.slice((page - 1) * pageSize, page * pageSize);
 ---
 <SiteLayout title={`Berita Halaman ${page}`} description={`Daftar berita Taman Kopo Indah halaman ${page} dari ${totalPages}.`}>
   <section class="estate-block paged-news" aria-labelledby="paged-title">

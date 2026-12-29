@@ -187,29 +187,109 @@ export interface ExportCatalog {
   pageSections?: PageSectionData[];
 }
 
-async function fetchCatalog(): Promise<{ data: ExportCatalog; mode: 'api' | 'fallback' }> {
-  const apiBase = (process.env.API_URL ?? process.env.PUBLIC_API_URL ?? '').replace(/\/$/, '');
+function isValidCatalog(json: unknown): json is ExportCatalog {
+  if (!json || typeof json !== 'object') return false;
+  const c = json as ExportCatalog;
+  return Boolean(
+    c.site?.phoneHref &&
+      Array.isArray(c.site.marketing) &&
+      Array.isArray(c.site.hours) &&
+      Array.isArray(c.facilities) &&
+      Array.isArray(c.clusters) &&
+      Array.isArray(c.articles),
+  );
+}
+
+function getApiBase(): string {
+  return (process.env.API_URL ?? process.env.PUBLIC_API_URL ?? '').replace(/\/$/, '');
+}
+
+const CATALOG_TTL_MS = 3_000;
+let lastFetchedAt = 0;
+let lastRawBody = '';
+let inflightRefresh: Promise<void> | null = null;
+const listeners: Array<(next: ExportCatalog) => void> = [];
+
+async function fetchCatalog(): Promise<{ data: ExportCatalog; mode: 'api' | 'fallback'; raw: string }> {
+  const apiBase = getApiBase();
   if (apiBase) {
     try {
       const res = await fetch(`${apiBase}/api/v1/export/catalog`, {
+        cache: 'no-store',
         signal: AbortSignal.timeout(3000),
         headers: { Accept: 'application/json' },
       });
       if (res.ok) {
-        const json = (await res.json()) as ExportCatalog;
-        if (json?.site?.phoneHref && Array.isArray(json.site.marketing) && Array.isArray(json.site.hours) &&
-            Array.isArray(json.facilities) && Array.isArray(json.clusters) && Array.isArray(json.articles)) {
-          return { data: json, mode: 'api' };
+        const raw = await res.text();
+        const json = JSON.parse(raw) as unknown;
+        if (isValidCatalog(json)) {
+          return { data: json, mode: 'api', raw };
         }
       }
     } catch {
       // Offline API falls back cleanly to local shared/catalog.json.
     }
   }
-  return { data: fallbackCatalog as unknown as ExportCatalog, mode: 'fallback' };
+  return { data: fallbackCatalog as unknown as ExportCatalog, mode: 'fallback', raw: '' };
 }
 
 const loaded = await fetchCatalog();
+if (loaded.mode === 'api') {
+  lastFetchedAt = Date.now();
+  lastRawBody = loaded.raw;
+}
 
-export const dataSourceMode = loaded.mode;
-export const catalogData: ExportCatalog = loaded.data;
+export let dataSourceMode: 'api' | 'fallback' = loaded.mode;
+export let catalogData: ExportCatalog = loaded.data;
+
+export function onCatalogChange(listener: (next: ExportCatalog) => void): void {
+  listeners.push(listener);
+  listener(catalogData);
+}
+
+/**
+ * Refresh the in-memory catalog in SSR mode with a short 3s TTL, single-flight coalescing,
+ * and stale-while-revalidate fallback so Dashboard edits appear immediately without overloading Rust.
+ */
+export async function ensureCatalogFresh(force = false): Promise<void> {
+  const apiBase = getApiBase();
+  if (!apiBase) return;
+  const now = Date.now();
+  if (!force && now - lastFetchedAt < CATALOG_TTL_MS) return;
+  if (inflightRefresh) {
+    await inflightRefresh;
+    return;
+  }
+
+  inflightRefresh = (async () => {
+    try {
+      const res = await fetch(`${apiBase}/api/v1/export/catalog`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3000),
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return;
+      const raw = await res.text();
+      if (raw && raw === lastRawBody) {
+        lastFetchedAt = Date.now();
+        return;
+      }
+      const json = JSON.parse(raw) as unknown;
+      if (!isValidCatalog(json)) return;
+      lastRawBody = raw;
+      lastFetchedAt = Date.now();
+      dataSourceMode = 'api';
+      catalogData = json;
+      for (const listener of listeners) {
+        listener(json);
+      }
+    } catch {
+      // Keep last known good snapshot and retry after TTL.
+      lastFetchedAt = Date.now();
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+
+  await inflightRefresh;
+}

@@ -12,16 +12,23 @@ import '../../styles/estate.css';
 export function getStaticPaths() {
   return [...homes,...shops].map(place => ({ params:{ slug:place.slug }, props:{place} }));
 }
-interface Props { place:Cluster }
-const {place}=Astro.props;
-const {slug,name,units,siteplan,gallery}=place;
+interface Props { place?:Cluster }
+const place = Astro.props.place ?? [...homes, ...shops].find(item => item.slug === Astro.params.slug);
+if (!place) {
+  return Astro.rewrite('/404/');
+}
+const {slug,name,siteplan}=place;
+const units = place.units ?? [];
+const gallery = place.gallery ?? [];
+const captions = place.captions ?? [];
+const features = place.features ?? [];
 const residential=place.category==='residential';
 const publication=publications.find(item=>item.cluster===slug);
-const cover=place.hero;
+const cover=place.hero || 'edelweiss';
 const list=residential ? homes : shops;
-const next=list[(list.findIndex(c=>c.slug===slug)+1)%list.length];
+const next=list.length > 0 ? list[(Math.max(0, list.findIndex(c=>c.slug===slug))+1)%list.length] : place;
 const parent=residential ? '/hunian/' : '/komersial/';
-const photos=gallery.map((file,i)=>({file,caption:place.captions[i]}));
+const photos=gallery.map((file,i)=>({file,caption:captions[i] ?? name}));
 ---
 <SiteLayout title={name} description={place.description} place={place}>
   <div class="intro">
@@ -100,7 +107,7 @@ const photos=gallery.map((file,i)=>({file,caption:place.captions[i]}));
   </section>
   <section class="estate-block amenities" id="fasilitas">
     <h2 class="estate-title" data-scroll-reveal>{slug==='grand-sommerville'?'Desain Alpine':'Fasilitas'}</h2>
-    <ul>{place.features.map((label,i)=><li data-scroll-reveal><small>{String(i+1).padStart(2,'0')}</small>{label}</li>)}</ul>
+    <ul>{features.map((label,i)=><li data-scroll-reveal><small>{String(i+1).padStart(2,'0')}</small>{label}</li>)}</ul>
   </section>
   {siteplan && <section class="estate-block estate-twocol siteplan" id="peta">
     <div data-scroll-reveal>

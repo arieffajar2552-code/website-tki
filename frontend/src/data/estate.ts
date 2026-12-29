@@ -1,12 +1,11 @@
-import { catalogData, type ArticleData, type ClusterData, type FacilityData, type UnitData } from './source';
+import { catalogData, onCatalogChange, type ArticleData, type ClusterData, type ExportCatalog, type FacilityData, type UnitData } from './source';
 
-export const { site, articles, facilities } = catalogData;
 export type Article = ArticleData;
 export type Cluster = ClusterData;
 export type Unit = UnitData;
 export type Facility = FacilityData;
 
-const fallbackArticle: Article = articles[0] ?? {
+const defaultFallbackArticle: Article = {
   slug: 'kabar-kawasan',
   title: 'Kabar Taman Kopo Indah',
   date: '2026-01-01',
@@ -17,31 +16,48 @@ const fallbackArticle: Article = articles[0] ?? {
   readingMinutes: 1,
 };
 
-function story(slug: string, slot?: string): Article {
-  if (slot) {
-    const slotted = articles.find((a) => a.editorial_slot === slot);
-    if (slotted) return slotted;
-  }
-  return articles.find((article) => article.slug === slug) ?? fallbackArticle;
+function buildPicks(list: Article[]) {
+  const fallback = list[0] ?? defaultFallbackArticle;
+  const story = (slug: string, slot?: string): Article => {
+    if (slot) {
+      const slotted = list.find((a) => a.editorial_slot === slot);
+      if (slotted) return slotted;
+    }
+    return list.find((article) => article.slug === slug) ?? fallback;
+  };
+  return {
+    cables: story('tren-perumahan-saluran-kabel-bawah-tanah'),
+    neighborhood: story('waktunya-beralih-ke-hunian-terbaik-di-taman-kopo-indah'),
+    festival: story('kirab-budaya-cap-go-meh-di-kabupaten-bandung-disambut-meriah', 'featured_1'),
+    waste: story('sampurasun-wargi-margaasih'),
+    ownership: story('alasan-pentingnya-sertifikat-hak-milik'),
+    flexible: story('ciptakan-rumah-impian-dalam-gaya-hidup-modern'),
+    interior: story('desain-interior-perumahan-taman-kopo-indah', 'featured_2'),
+    survey: story('kriteria-perumahan-ideal', 'featured_3'),
+    upkeep: story('merawat-rumah-sebagai-investasi-jangka-panjang'),
+    choices: story('miliki-hunian-yang-tepat-panduan-memilih-rumah-impian'),
+    rent: story('pilih-mana-sewa-vs-beli-rumah'),
+    renovation: story('tips-renovasi-rumah-untuk-hemat-anggaran'),
+  };
 }
 
-export const picks = {
-  cables: story('tren-perumahan-saluran-kabel-bawah-tanah'),
-  neighborhood: story('waktunya-beralih-ke-hunian-terbaik-di-taman-kopo-indah'),
-  festival: story('kirab-budaya-cap-go-meh-di-kabupaten-bandung-disambut-meriah', 'featured_1'),
-  waste: story('sampurasun-wargi-margaasih'),
-  ownership: story('alasan-pentingnya-sertifikat-hak-milik'),
-  flexible: story('ciptakan-rumah-impian-dalam-gaya-hidup-modern'),
-  interior: story('desain-interior-perumahan-taman-kopo-indah', 'featured_2'),
-  survey: story('kriteria-perumahan-ideal', 'featured_3'),
-  upkeep: story('merawat-rumah-sebagai-investasi-jangka-panjang'),
-  choices: story('miliki-hunian-yang-tepat-panduan-memilih-rumah-impian'),
-  rent: story('pilih-mana-sewa-vs-beli-rumah'),
-  renovation: story('tips-renovasi-rumah-untuk-hemat-anggaran'),
-};
+export let site = catalogData.site;
+export let articles = catalogData.articles;
+export let facilities = catalogData.facilities;
+export let picks = buildPicks(articles);
+export let homes = catalogData.clusters.filter((item) => item.category === 'residential');
+export let shops = catalogData.clusters.filter((item) => item.category === 'commercial');
 
-export const homes = catalogData.clusters.filter((item) => item.category === 'residential');
-export const shops = catalogData.clusters.filter((item) => item.category === 'commercial');
+function syncEstate(next: ExportCatalog) {
+  site = next.site;
+  articles = next.articles;
+  facilities = next.facilities;
+  picks = buildPicks(next.articles);
+  homes = next.clusters.filter((item) => item.category === 'residential');
+  shops = next.clusters.filter((item) => item.category === 'commercial');
+}
+
+onCatalogChange(syncEstate);
 
 export const isSold = (place: Cluster, unit?: Unit) =>
   place.availability === 'Sudah terjual' || Boolean(unit && (place.soldUnits ?? []).includes(unit.slug));
