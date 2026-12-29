@@ -27,6 +27,9 @@ const subject = place?.name ?? ({
       <nav aria-label="Jelajahi website">
         <h2>Jelajahi</h2>
         {navigation.filter(item => item.href !== '/').map(item => <a href={item.href}>{item.title}</a>)}
+        <a href="/katalog/">Katalog properti</a>
+        <a href="/galeri/">Galeri kawasan</a>
+        <a href="/faq/">Tanya jawab</a>
         <a href="/brosur/">Brosur dan peta</a>
       </nav>
       <section class="tki-footer-office">

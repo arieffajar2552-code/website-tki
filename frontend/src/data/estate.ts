@@ -104,6 +104,67 @@ export const mapsSearch = (query: string) =>
 
 export const articleUrl = (article: Article) => '/berita/' + article.slug + '/';
 
+export const categorySlug = (category: string) =>
+  category
+    .toLocaleLowerCase('id-ID')
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'umum';
+
+export const categoryUrl = (category: string) => '/berita/kategori/' + categorySlug(category) + '/';
+
+export function articleCategories() {
+  const counts = new Map<string, { name: string; slug: string; count: number }>();
+  for (const item of articles) {
+    const slug = categorySlug(item.category);
+    const existing = counts.get(slug);
+    if (existing) existing.count++;
+    else counts.set(slug, { name: item.category, slug, count: 1 });
+  }
+  return [...counts.values()];
+}
+
+/**
+ * Picks homepage featured articles: honours explicit editorial_slot (featured_1/2/3),
+ * then automatically backfills with newest published articles so newly created news
+ * and promos always surface without manual slot configuration.
+ */
+export function latestReadingList(count = 3): Article[] {
+  const sorted = [...articles].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const chosen: Article[] = [];
+  const seen = new Set<string>();
+  const push = (item?: Article) => {
+    if (!item || seen.has(item.slug)) return;
+    seen.add(item.slug);
+    chosen.push(item);
+  };
+  for (const slot of ['featured_1', 'featured_2', 'featured_3']) {
+    push(articles.find((a) => a.editorial_slot === slot));
+  }
+  for (const item of sorted) {
+    if (chosen.length >= count) break;
+    push(item);
+  }
+  return chosen.slice(0, count);
+}
+
+/**
+ * Prioritises featured clusters while bounding homepage rails so the landing page
+ * stays calm and readable even when dozens of clusters exist.
+ */
+export function featuredClusters(list: Cluster[], maxItems = 6): Cluster[] {
+  const featured = list.filter((c) => c.is_featured !== false);
+  const rest = list.filter((c) => c.is_featured === false);
+  return [...featured, ...rest].slice(0, maxItems);
+}
+
+export function clusterStatusLabel(place: Cluster, unit?: Unit): string {
+  if (isSold(place, unit)) return 'Sudah terjual';
+  if (place.availability && place.availability.trim()) return place.availability;
+  if (!unit && (place.units ?? []).length === 0) return 'Segera hadir';
+  return 'Tersedia';
+}
+
 const dateFormat = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
   month: 'long',

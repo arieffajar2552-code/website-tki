@@ -9,9 +9,16 @@ const root = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
 const strict = process.argv.includes('--strict');
 const catalog = JSON.parse(readFileSync(new URL('../shared/catalog.json', import.meta.url), 'utf8'));
 const newsPages = Math.max(1, Math.ceil(catalog.articles.length / 12));
+const newsCategories = [...new Set(catalog.articles.map(a =>
+  a.category.toLocaleLowerCase('id-ID').trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'umum'
+))];
+const galleryCount = catalog.estateGallery?.length || 33;
+const galleryPages = Math.max(1, Math.ceil(galleryCount / 18));
 const paths = ['/', '/hunian/', '/komersial/', '/pengelolaan/', '/berita/', '/kontak/',
-  '/brosur/', '/peta/',
+  '/brosur/', '/peta/', '/katalog/', '/galeri/', '/faq/',
+  ...Array.from({ length: galleryPages }, (_, i) => `/galeri/hal/${i + 1}/`),
   ...Array.from({ length: newsPages }, (_, i) => `/berita/hal/${i + 1}/`),
+  ...newsCategories.map(slug => `/berita/kategori/${slug}/`),
   ...catalog.clusters.map(c => '/cluster/' + c.slug + '/'),
   ...catalog.facilities.map(f => '/pengelolaan/' + f.slug + '/'),
   ...catalog.articles.map(a => '/berita/' + a.slug + '/'), '/404.html'];

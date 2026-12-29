@@ -6,7 +6,7 @@ import ClusterRail from '../components/ClusterRail.astro';
 import CommunityPhotos from '../components/CommunityPhotos.astro';
 import FaqSection from '../components/FaqSection.astro';
 import ReadingList from '../components/ReadingList.astro';
-import { picks } from '../data/estate';
+import { latestReadingList } from '../data/estate';
 import '../styles/estate.css';
 ---
 <SiteLayout title="Beranda" description="Jelajahi kawasan Taman Kopo Indah V di Bandung Selatan, dari lingkungan hunian hingga ruang usaha dan fasilitas warga.">
@@ -15,5 +15,5 @@ import '../styles/estate.css';
   <ClusterRail home />
   <CommunityPhotos />
   <FaqSection />
-  <ReadingList title="Berita Terkini" items={[picks.festival,picks.interior,picks.survey]} />
+  <ReadingList title="Berita Terkini" items={latestReadingList(3)} />
 </SiteLayout>
