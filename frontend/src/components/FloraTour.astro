@@ -9,6 +9,7 @@ import { interiors } from '../data/interior';
 const views = ['Tampak luar','Lantai 1','Lantai 2','Rumah terbuka'];
 const rooms=[
   [1,'tamu','Ruang keluarga'],[1,'makan','Ruang makan'],[1,'taman','Dapur dan taman'],
+  [1,'studio-makan','Dapur dan ruang makan'],[1,'studio-tamu','Ruang keluarga'],
   [2,'utama','Kamar utama'],[2,'kamar','Kamar anak']
 ];
 const actions = [
@@ -57,13 +58,22 @@ const actions = [
     <button type="button" class="exit-room">← Denah</button>
     <div class="destinations"></div>
   </nav>
+  <button type="button" class="stairs" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h6v-5h5v-5h5V5h4M3 12l7-7m-6 0h6v6"/></svg>
+    <span>Naik tangga</span>
+  </button>
   <aside class="interiors" aria-label="Gambar interior Flora" hidden>
+    <div class="photo-source" role="group" aria-label="Sumber gambar interior" hidden>
+      <button type="button" data-source="brosur" aria-pressed="true">Brosur</button>
+      <button type="button" data-source="studio" aria-pressed="false">Render 3D</button>
+    </div>
     <button type="button" class="room-picture" aria-label="Perbesar gambar interior" aria-expanded="false">
-      <img alt="" width="960" height="720" />
+      <img alt="" width="960" height="720" loading="lazy" decoding="async" />
       <span aria-hidden="true">↗</span>
     </button>
     <div class="room-list">
-      {rooms.map(([floor,file,label])=><button type="button" data-room={floor} data-image={'/images/flora-'+file+'.960.webp'}>
+      {rooms.map(([floor,file,label])=><button type="button" data-room={floor}
+        data-set={String(file).startsWith('studio-')?'studio':'brosur'} data-image={'/images/flora-'+file+'.960.webp'}>
         {label}<span aria-hidden="true">↗</span>
       </button>)}
     </div>
@@ -91,6 +101,13 @@ const actions = [
   </div>
   <div class="panel">
     <p class="status" role="status">Menyiapkan Flora…</p>
+    <button type="button" class="open-photos" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <circle cx="9" cy="10" r="1.4" /><path d="m4 18 5-5 3 3 4-5 5 5" />
+      </svg>
+      Lihat interior
+    </button>
     <div class="controls" role="group" aria-label="Kontrol tampilan rumah" hidden>
       {actions.map(([id,label,path])=>
         <button type="button" data-action={id} aria-label={label} title={label}>
@@ -120,7 +137,10 @@ const actions = [
     const views=[...dialog.querySelectorAll<HTMLButtonElement>('.views [data-view]')];
     const rooms=[...dialog.querySelectorAll<HTMLButtonElement>('[data-room]')];
     const gallery=dialog.querySelector<HTMLElement>('.interiors')!;
+    const sources=gallery.querySelector<HTMLElement>('.photo-source')!;
+    const sourceButtons=[...sources.querySelectorAll<HTMLButtonElement>('button')];
     const picture=gallery.querySelector<HTMLButtonElement>('.room-picture')!;
+    const openPhotos=dialog.querySelector<HTMLButtonElement>('.open-photos')!;
     const image=picture.querySelector('img')!;
     const types=[...dialog.querySelectorAll<HTMLButtonElement>('.types button')];
     const steps=[...dialog.querySelectorAll<HTMLButtonElement>('.change')];
@@ -169,14 +189,50 @@ const actions = [
     const walkNav=dialog.querySelector<HTMLElement>('.walk-nav')!;
     const leave=dialog.querySelector<HTMLButtonElement>('.exit-room')!;
     const spots=dialog.querySelector<HTMLElement>('.destinations')!;
+    const stairButton=dialog.querySelector<HTMLButtonElement>('.stairs')!;
+    let takeStairs:((incoming:boolean,manual:boolean)=>boolean)|undefined;
+    let fromArea=false;
     let look:((pose?:number[])=>void)|undefined;
     let points:Plan['rooms']=[];
     let floor=0, selected=flora;
+    function describeBack(){
+      const hint=dialog.classList.contains('view-photo')?'Kembali ke denah':
+        !walkNav.hidden?(selected===-1?'Kembali ke kawasan':'Kembali ke denah'):
+        dialog.classList.contains('on-stairs')?'Kembali ke denah':floor?'Kembali ke tampak luar':selected!==-1 && fromArea?'Kembali ke kawasan':'Tutup tampilan 3D';
+      close.setAttribute('aria-label',hint);
+      close.title=hint;
+    }
+    function climb(incoming=false,manual=false){
+      if(!takeStairs?.(incoming,manual))return;
+      dialog.classList.add('on-stairs','walking');
+      walkNav.hidden=false;
+      stairButton.hidden=true;
+      spots.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));
+      status.textContent='Menuju lantai '+(incoming?floor:3-floor)+'…';
+      if(!manual && !incoming && !motion.matches)stage.animate?.([{opacity:.4},{opacity:1}],{duration:300});
+      leave.focus({preventScroll:true});
+      describeBack();
+    }
+    stairButton.onclick=()=>climb();
+    function onStair(event:'enter'|'cross'|'land'){
+      if(event==='enter')climb(false,true);
+      else if(event==='cross')void start(undefined,3-floor,selected,false,false,true);
+      else {
+        dialog.classList.remove('on-stairs');
+        stairButton.hidden=false;
+        status.textContent='Lantai '+floor+' · '+types[selected].dataset.label;
+        leave.focus({preventScroll:true});
+        describeBack();
+      }
+    }
     function walk(index:number){
       const on=index>=0;
       if(on && (!look || !points[index])) return;
       dialog.classList.toggle('walking',on);
       walkNav.hidden=!on;
+      dialog.classList.remove('on-stairs');
+      stairButton.hidden=!on || !takeStairs;
+      describeBack();
       spots.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
       if(!motion.matches && stage.animate) stage.animate([{opacity:.42,transform:'scale(1.035)'},{opacity:1,transform:'scale(1)'}],{duration:430,easing:'ease-out'});
       look?.(points[index]?.pose);
@@ -194,9 +250,12 @@ const actions = [
     };
     const nextIndex=(step:number)=>(selected+step+types.length)%types.length;
     function expand(open:boolean) {
+      const wasOpen=dialog.classList.contains('view-photo');
       dialog.classList.toggle('view-photo',open);
       picture.setAttribute('aria-label',open?'Kembali ke denah 3D':'Perbesar gambar interior');
       picture.setAttribute('aria-expanded',String(open));
+      if(wasOpen && !open && openPhotos.offsetWidth)openPhotos.focus({preventScroll:true});
+      describeBack();
     }
     function showRoom(item:HTMLButtonElement) {
       image.src=item.dataset.image!;
@@ -205,18 +264,39 @@ const actions = [
     }
     picture.onclick=()=>expand(!dialog.classList.contains('view-photo'));
     rooms.forEach(item=>item.onclick=()=>showRoom(item));
-    dialog.addEventListener('keydown',event=>{
-      if(event.key!=='Escape') return;
-      if(!walkNav.hidden){
-        event.preventDefault();
-        walk(-1);
+    function showPhotos(floor:number, source='brosur') {
+      sources.hidden=floor!==1;
+      sourceButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.source===source)));
+      for(const item of rooms) item.hidden=Number(item.dataset.room)!==floor || item.dataset.set!==source;
+      const first=rooms.find(item=>!item.hidden);
+      if(first)showRoom(first);
+    }
+    sourceButtons.forEach(button=>button.onclick=()=>showPhotos(1,button.dataset.source));
+    openPhotos.onclick=()=>{
+      showPhotos(floor,floor===1?'studio':'brosur');
+      expand(true);
+      picture.focus({preventScroll:true});
+    };
+    function previousView(){
+      if(dialog.classList.contains('view-photo')){expand(false);return}
+      if(!walkNav.hidden && look){walk(-1);return}
+      if(dialog.classList.contains('on-stairs')){
+        void start(undefined,floor,selected);
         return;
       }
-      if(!dialog.classList.contains('view-photo')) return;
+      if(floor){void start(undefined,0,selected);return}
+      if(selected!==-1 && fromArea){void start(undefined,0,-1,true);return}
+      dialog.close();
+    }
+    // Handle the keyboard here so Escape cannot also reset the map behind
+    // the dialog. Native back requests (e.g. Android) still dispatch cancel.
+    dialog.addEventListener('keydown',event=>{
+      if(event.key!=='Escape')return;
       event.preventDefault();
       event.stopPropagation();
-      expand(false);
+      if(!event.repeat)previousView();
     });
+    dialog.addEventListener('cancel',event=>{event.preventDefault();previousView()});
 
     function flyFromPlan(map:HTMLImageElement,area:boolean) {
       const rect=map.getBoundingClientRect();
@@ -238,8 +318,13 @@ const actions = [
       ],{duration:1230,easing:'cubic-bezier(.56,.02,.22,1)',fill:'forwards'});
     }
 
-    async function start(trigger?:HTMLElement,level=0,index=flora,throughClouds=false,enterRoom=false) {
-      dialog.classList.remove('walking');
+    async function start(trigger?:HTMLElement,level=0,index=flora,throughClouds=false,enterRoom=false,landing=false) {
+      if(trigger)fromArea=trigger.dataset.flora!=='detail';
+      if(index===-1)fromArea=true;
+      takeStairs=undefined;
+      stairButton.hidden=true;
+      dialog.classList.toggle('on-stairs',landing);
+      dialog.classList.toggle('walking',landing);
       walkNav.hidden=true;
       look=undefined;
       illumination=undefined;
@@ -300,10 +385,8 @@ const actions = [
       dialog.classList.toggle('inside',withPhotos);
       dialog.classList.toggle('sectioned',level>0);
       gallery.hidden=!withPhotos;
-      if(withPhotos){
-        rooms.forEach(item=>item.hidden=Number(item.dataset.room)!==level);
-        showRoom(rooms.find(item=>!item.hidden)!);
-      }
+      openPhotos.hidden=!withPhotos;
+      if(withPhotos)showPhotos(level);
       const prior=active;
       const session=active=new AbortController();
       const {signal}=session;
@@ -332,7 +415,7 @@ const actions = [
         prior?.abort();
         aerial.replaceChildren();
       }
-      status.textContent='Menyiapkan '+title+'…';
+      status.textContent=landing?'Menuju lantai '+level+'…':'Menyiapkan '+title+'…';
       controls.hidden=retry.hidden=true;
       dialog.classList.remove('ready','flying','fallback','crossing');
       if (!dialog.open) {
@@ -367,6 +450,10 @@ const actions = [
       function fallback() {
         if(signal.aborted || active!==session || !dialog.open) return;
         session.abort();
+        dialog.classList.remove('on-stairs','walking');
+        walkNav.hidden=stairButton.hidden=true;
+        look=takeStairs=undefined;
+        describeBack();
         const photo=new Image();
         photo.src=level?unit.planImage!:unit.image!;
         photo.alt=level?'Denah '+unit.label:'Tampak depan '+unit.label;
@@ -389,10 +476,19 @@ const actions = [
           surface:dialog.dataset.surface!,surfaceSmall:dialog.dataset.surfaceSmall!,
           neighborhood:level===1 || level===2 ? {...row,house:across.mesh!,light:across.mobile!,mood:across.mood!}:undefined,
           street:street?row:undefined
-        },signal,framing,level,()=>time);
+        },signal,framing,level,()=>time,event=>{
+          // The previous canvas may still be fading out during a floor change.
+          if(active===session && dialog.open && !signal.aborted)onStair(event);
+        });
         await entry;
         if(!camera || signal.aborted || active!==session || !dialog.open) return;
         look=camera.look;
+        if(plan && level!==3 && plans.length>1){
+          takeStairs=camera.stairs;
+          stairButton.querySelector('span')!.textContent=level===1?'Naik tangga':'Turun tangga';
+          stairButton.setAttribute('aria-label',level===1?'Naik tangga ke lantai 2':'Turun tangga ke lantai 1');
+          stairButton.classList.toggle('descending',level===2);
+        }
         visit.disabled=stroll.disabled=false;
         illumination=camera.setTime;
         illumination(time);
@@ -402,8 +498,13 @@ const actions = [
         if(fly) camera.arrive();
         status.textContent=street?'Geser untuk memutar kawasan':level?'Ilustrasi interior · Geser untuk memutar':'Geser untuk memutar rumah';
         controls.hidden=false;
+        if(landing){
+          climb(true);
+          // Let the destination render at stair height before removing the previous floor.
+          await new Promise<number>(requestAnimationFrame);
+          if(signal.aborted || active!==session || !dialog.open)return;
+        }else if(enterRoom)walk(0);
         reveal();
-        if(enterRoom) walk(0);
       } catch {
         await entry;
         fallback();
@@ -447,13 +548,14 @@ const actions = [
       switchTo(nextIndex(step),step);
     });
     dialog.addEventListener('keydown',event=>{
+      if(dialog.classList.contains('view-photo'))return;
       if(!walkNav.hidden || selected===-1 || event.target instanceof HTMLCanvasElement || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
       event.preventDefault();
       const step=event.key==='ArrowLeft'?-1:1;
       switchTo(nextIndex(step),step);
     });
     retry.onclick=()=>start(undefined,floor,selected);
-    close.onclick=()=>dialog.close();
+    close.onclick=previousView;
     dialog.querySelector<HTMLAnchorElement>('.details')!.onclick=()=>{
       dialog.close();
       document.querySelector<HTMLDialogElement>('.plan-dialog[open]')?.close();
@@ -462,6 +564,7 @@ const actions = [
       if(dialog.open) return;
       active?.abort();
       active=undefined;
+      takeStairs=undefined;
       illumination=undefined;
       look=undefined;
       if(ownsScreen && document.fullscreenElement) void document.exitFullscreen().catch(()=>{});
@@ -544,6 +647,10 @@ const actions = [
   .views button:hover { background:#e7efeb }
   .views [aria-pressed=true],.views [aria-pressed=true]:hover { background:var(--forest); color:white }
   .interiors { position:absolute; top:50%; right:var(--edge); transform:translateY(-50%); width:min(23vw,380px,40vh); z-index:3 }
+  .open-photos { display:none }
+  .photo-source:not([hidden]) { display:flex; margin-bottom:12px; padding:3px; border-radius:30px; background:#f4f6f1 }
+  .photo-source button { flex:1; min-height:40px; border-radius:30px; color:var(--forest); font-size:14px }
+  .photo-source [aria-pressed=true] { background:var(--forest); color:white }
   .room-picture { position:relative; width:100%; padding:0; display:block }
   .room-picture img { width:100%; height:auto; aspect-ratio:4/3; object-fit:cover; border-radius:13px }
   .room-picture span { position:absolute; bottom:10px; right:10px; border-radius:50%; background:white; width:38px; height:38px; display:grid; place-items:center; font-size:19px }
@@ -557,6 +664,7 @@ const actions = [
   @media(min-width:851px) and (min-height:541px) {
     .inside .panel { left:39% }
     .inside .identity { z-index:1 }
+    .view-photo .views { visibility:hidden }
   }
   .view-photo .room-picture { position:absolute; right:calc(100% + 4vw); width:min(60vw,86vh); top:50%; transform:translateY(-50%) }
   .view-photo .identity p { visibility:hidden }
@@ -566,7 +674,21 @@ const actions = [
   @media(max-width:850px),(max-height:540px) {
     .interiors { display:none }
     .inside .framing { right:0 }
-    .view-photo .stage,.view-photo .panel,.view-photo .identity,.view-photo .identity p { visibility:visible }
+    .inside.ready:not(.walking) .status { display:none }
+    .inside.ready:not(.walking) .open-photos { display:flex; gap:8px; align-items:center; background:#fffffff2; color:var(--forest); padding:0 16px; min-height:44px; font-size:14px; border-radius:30px; white-space:nowrap }
+    .open-photos svg { fill:none; stroke:currentColor; stroke-width:1.7 }
+    #flora-tour.view-photo :is(.panel,.types,.views,.return,.details,.identity,.change,.time,.fullscreen) { visibility:hidden }
+    #flora-tour.view-photo .dismiss { z-index:6 }
+    .view-photo .interiors { display:flex; flex-direction:column; justify-content:safe center; position:absolute; inset:0; transform:none; width:min(100%,480px); margin:auto; padding:68px 20px max(18px,env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain }
+    .view-photo .room-picture { position:relative; top:auto; right:auto; transform:none; width:100% }
+    .view-photo .interiors > * { flex-shrink:0 }
+    .view-photo .room-list { margin:6px 0 }
+    .view-photo .room-list button { min-height:44px; padding:10px 0 }
+    .view-photo .interiors p { font-size:12px }
+  }
+  @media(max-height:540px) and (orientation:landscape) {
+    .view-photo .interiors { width:100%; padding:16px 76px 16px 50%; }
+    .view-photo .room-picture { position:absolute; top:50%; left:3%; transform:translateY(-50%); width:min(44%,110vh) }
   }
   @media(max-width:850px),(max-aspect-ratio:1/1) {
     .views { top:max(128px,calc(103px + env(safe-area-inset-top))) }
@@ -745,6 +867,25 @@ const actions = [
   .views .visit:hover { background:#b7eb75 }
   .visit:disabled { opacity:.65 }
   .sectioned .change,.sectioned .stage:has(:global(.zoomed)) ~ .change { display:none }
+  .stairs {
+    position:absolute; z-index:3; right:var(--edge); bottom:max(30px,env(safe-area-inset-bottom));
+    display:flex; align-items:center; gap:10px; padding:0 19px; height:48px; min-height:44px;
+    background:#fffffff2; color:#182e25; border-radius:32px; font-size:14px; font-weight:550;
+    transition:background .2s,color .2s;
+  }
+  .stairs:hover,.stairs:focus-visible { background:var(--forest); color:white }
+  .stairs svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round }
+  .stairs.descending svg { transform:rotate(180deg) }
+  .on-stairs .walk-nav .destinations,.on-stairs .controls { display:none }
+  #flora-tour.on-stairs .stage,#flora-tour.on-stairs .aerial :global(canvas) { animation:none; transform:none }
+  #flora-tour.on-stairs.ready .stage { opacity:1; transition:opacity .32s ease }
+  #flora-tour.on-stairs .panel { z-index:3 }
+  @media(max-width:800px),(max-aspect-ratio:1/1) {
+    .stairs { bottom:max(129px,calc(env(safe-area-inset-bottom) + 112px)); height:44px; font-size:13px; right:14px; padding-inline:14px }
+  }
+  @media(max-height:450px) {
+    .stairs { bottom:100px; right:14px }
+  }
   .walk-nav { pointer-events:none; position:absolute; top:24px; left:var(--edge); z-index:4; display:flex; gap:15px; align-items:center; color:#182e25 }
   .walk-nav :global(button) { pointer-events:auto; font-size:14px; font-weight:550; border-radius:45px; height:40px; padding:0 18px; white-space:nowrap }
   .destinations,.exit-room { display:flex; align-items:center; border-radius:45px; padding:4px; background:#fffffff2 }
@@ -757,7 +898,7 @@ const actions = [
   .walking .stage::after { opacity:1; background:linear-gradient(transparent 72%,#11211fbf) }
   .walking .framing { visibility:hidden }
   .walk-drive { display:none }
-  #flora-tour.walking:not(.street):not(.fallback) .walk-drive {
+  #flora-tour.walking:not(.street):not(.fallback):not(.on-stairs) .walk-drive {
     position:absolute; z-index:3; display:grid; justify-items:center; gap:6px; left:max(var(--edge),env(safe-area-inset-left));
     bottom:max(24px,env(safe-area-inset-bottom)); pointer-events:none; color:white;
     font-size:13px; font-weight:600; text-shadow:0 1px 5px #0009; user-select:none;

@@ -7,6 +7,7 @@ import { publications, unitSheet } from '../../data/brochures';
 import RailControls from '../../components/RailControls.astro';
 import SoldBadge from '../../components/SoldBadge.astro';
 import { homes,shops,type Cluster,area,clusterUrl,photo,whatsapp,isSold } from '../../data/estate';
+import { buildClusterJsonLd } from '../../lib/seo';
 import '../../styles/estate.css';
 
 export function getStaticPaths() {
@@ -29,8 +30,10 @@ const list=residential ? homes : shops;
 const next=list.length > 0 ? list[(Math.max(0, list.findIndex(c=>c.slug===slug))+1)%list.length] : place;
 const parent=residential ? '/hunian/' : '/komersial/';
 const photos=gallery.map((file,i)=>({file,caption:captions[i] ?? name}));
+const siteOrigin = (Astro.site?.toString() ?? 'https://tamankopoindah.co.id').replace(/\/$/, '');
+const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${photo(cover, 1600)}`);
 ---
-<SiteLayout title={name} description={place.description} place={place}>
+<SiteLayout title={name} description={place.description} place={place} ogImage={photo(cover, 1600)} jsonLd={clusterSchema}>
   <div class="intro">
     <a class="back" href={parent}>← &nbsp; {residential?'Semua rumah':'Komersial'}</a>
     <div class="mast">
@@ -105,7 +108,11 @@ const photos=gallery.map((file,i)=>({file,caption:captions[i] ?? name}));
             {sheet && <a class="estate-link" href={sheet} target="_blank" rel="noopener" data-astro-prefetch="false" aria-label={'Buka brosur '+unit.name+' di tab baru'}>Brosur PDF</a>}
             {isSold(place,unit)
               ? <a class="estate-link" href={residential ? '/hunian/#bandingkan' : '/cluster/pinewood-soho/'}>Lihat pilihan lain</a>
-              : <a class="estate-link" aria-label={'Tanya via WhatsApp tentang '+unit.name} href={whatsapp('saya ingin mengetahui ketersediaan tipe '+unit.name+' di '+name+'.')} target="_blank" rel="noopener">Tanya via WhatsApp</a>}
+              : <>
+                  <a class="estate-link" aria-label={'Tanya via WhatsApp tentang '+unit.name} href={whatsapp('saya ingin mengetahui ketersediaan tipe '+unit.name+' di '+name+'.')} target="_blank" rel="noopener">Tanya via WhatsApp</a>
+                  <a class="estate-link" href={'/kontak/?cluster='+encodeURIComponent(slug)+'&tipe='+encodeURIComponent(unit.name)+'&minat=kunjungan#tulis-pesan'}>Jadwalkan survei</a>
+                  <a class="estate-link" href={'/simulasi-kpr/?klaster='+encodeURIComponent(slug)+'&tipe='+encodeURIComponent(unit.slug)}>Simulasi KPR</a>
+                </>}
           </div>
         </div>
         <div class="pair">

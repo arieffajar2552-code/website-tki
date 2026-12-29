@@ -1,0 +1,46 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import { site } from '../../data/estate';
+import '../../styles/estate.css';
+---
+<SiteLayout title="Kebijakan Privasi & Ketentuan" description="Kebijakan perlindungan data pribadi pengunjung dan ketentuan informasi properti Taman Kopo Indah V.">
+  <article class="estate-block legal-page">
+    <header class="legal-head">
+      <a class="estate-link" href="/kontak/">Kembali ke halaman kontak</a>
+      <h1 class="estate-title">Kebijakan privasi & ketentuan informasi</h1>
+      <p class="estate-copy">Komitmen Taman Kopo Indah dalam melindungi data pribadi calon penghuni serta menjaga transparansi informasi properti.</p>
+    </header>
+
+    <div class="legal-body">
+      <section>
+        <h2>1. Pengumpulan & penggunaan data pribadi</h2>
+        <p>Ketika Anda mengirim formulir pertanyaan atau penjadwalan kunjungan di situs resmi Taman Kopo Indah V, kami hanya mengumpulkan informasi yang Anda berikan secara sukarela: nama, nomor telepon/WhatsApp, alamat email (opsional), minat klaster, dan isi pesan.</p>
+        <p>Data tersebut semata-mata digunakan oleh tim pemasaran dan layanan pengelolaan resmi Taman Kopo Indah untuk menanggapi pertanyaan Anda, mengirimkan brosur resmi, atau mengatur jadwal kunjungan unit.</p>
+      </section>
+
+      <section>
+        <h2>2. Perlindungan & penyimpanan data</h2>
+        <p>Kami tidak menjual, menyewakan, atau membagikan data kontak Anda kepada pihak ketiga di luar kebutuhan tindak lanjut resmi yang Anda minta (seperti konsultasi KPR dengan bank rekanan atas persetujuan Anda). Akses sistem dibatasi hanya bagi personel resmi dengan pencatatan audit keamanan.</p>
+      </section>
+
+      <section>
+        <h2>3. Hak perubahan & penghapusan data</h2>
+        <p>Sesuai prinsip Perlindungan Data Pribadi (UU PDP), Anda berhak meminta pembaruan atau penghapusan data pertanyaan Anda kapan saja dengan menghubungi kantor pemasaran kami melalui email <a href={`mailto:${site.email}`}>{site.email}</a> atau telepon <a href={`tel:${site.phoneHref}`}>{site.phone}</a>.</p>
+      </section>
+
+      <section>
+        <h2>4. Ketentuan informasi spesifikasi, harga & simulasi KPR</h2>
+        <p>Seluruh visualisasi 3D, foto, ilustrasi tata ruang, ukuran denah, ketersediaan kavling, program promo, serta hasil kalkulator simulasi KPR di situs ini disajikan sebagai referensi informasi awal. Harga jual resmi, pajak, biaya akad, suku bunga KPR yang mengikat, serta spesifikasi teknis akhir mengacu pada dokumen pemesanan resmi dan ketentuan bank rekanan pada saat transaksi.</p>
+      </section>
+    </div>
+  </article>
+</SiteLayout>
+<style>
+  .legal-page { padding-top:calc(var(--nav-height) + clamp(32px,4.5vw,76px)); background:linear-gradient(165deg,#f1f5ef,white 38%) }
+  .legal-head { max-width:780px; margin-bottom:44px }
+  .legal-head h1 { margin:18px 0 14px; font-size:clamp(38px,5vw,84px) }
+  .legal-body { max-width:760px; display:grid; gap:32px; border-top:1px solid var(--rule); padding-top:34px }
+  .legal-body h2 { font-size:clamp(21px,1.8vw,30px); font-weight:530; letter-spacing:-.035em; margin:0 0 12px; color:var(--forest) }
+  .legal-body p { font-size:16px; line-height:1.78; color:#313831; margin:0 0 12px }
+  .legal-body a { color:var(--forest); text-decoration:underline; text-underline-offset:3px; font-weight:550 }
+</style>

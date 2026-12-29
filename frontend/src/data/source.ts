@@ -207,10 +207,11 @@ function getApiBase(): string {
 const CATALOG_TTL_MS = 3_000;
 let lastFetchedAt = 0;
 let lastRawBody = '';
+let lastEtag = '';
 let inflightRefresh: Promise<void> | null = null;
 const listeners: Array<(next: ExportCatalog) => void> = [];
 
-async function fetchCatalog(): Promise<{ data: ExportCatalog; mode: 'api' | 'fallback'; raw: string }> {
+async function fetchCatalog(): Promise<{ data: ExportCatalog; mode: 'api' | 'fallback'; raw: string; etag: string }> {
   const apiBase = getApiBase();
   if (apiBase) {
     try {
@@ -223,20 +224,21 @@ async function fetchCatalog(): Promise<{ data: ExportCatalog; mode: 'api' | 'fal
         const raw = await res.text();
         const json = JSON.parse(raw) as unknown;
         if (isValidCatalog(json)) {
-          return { data: json, mode: 'api', raw };
+          return { data: json, mode: 'api', raw, etag: res.headers.get('etag') ?? '' };
         }
       }
     } catch {
       // Offline API falls back cleanly to local shared/catalog.json.
     }
   }
-  return { data: fallbackCatalog as unknown as ExportCatalog, mode: 'fallback', raw: '' };
+  return { data: fallbackCatalog as unknown as ExportCatalog, mode: 'fallback', raw: '', etag: '' };
 }
 
 const loaded = await fetchCatalog();
 if (loaded.mode === 'api') {
   lastFetchedAt = Date.now();
   lastRawBody = loaded.raw;
+  lastEtag = loaded.etag;
 }
 
 export let dataSourceMode: 'api' | 'fallback' = loaded.mode;
@@ -248,8 +250,8 @@ export function onCatalogChange(listener: (next: ExportCatalog) => void): void {
 }
 
 /**
- * Refresh the in-memory catalog in SSR mode with a short 3s TTL, single-flight coalescing,
- * and stale-while-revalidate fallback so Dashboard edits appear immediately without overloading Rust.
+ * Refresh the in-memory catalog in SSR mode with a short 3s TTL, conditional ETag (`304 Not Modified`),
+ * single-flight coalescing, and stale-while-revalidate fallback so Dashboard edits appear immediately.
  */
 export async function ensureCatalogFresh(force = false): Promise<void> {
   const apiBase = getApiBase();
@@ -263,20 +265,31 @@ export async function ensureCatalogFresh(force = false): Promise<void> {
 
   inflightRefresh = (async () => {
     try {
+      const reqHeaders: Record<string, string> = { Accept: 'application/json' };
+      if (lastEtag) {
+        reqHeaders['If-None-Match'] = lastEtag;
+      }
       const res = await fetch(`${apiBase}/api/v1/export/catalog`, {
         cache: 'no-store',
         signal: AbortSignal.timeout(3000),
-        headers: { Accept: 'application/json' },
+        headers: reqHeaders,
       });
+      if (res.status === 304) {
+        lastFetchedAt = Date.now();
+        return;
+      }
       if (!res.ok) return;
       const raw = await res.text();
+      const nextEtag = res.headers.get('etag') ?? '';
       if (raw && raw === lastRawBody) {
         lastFetchedAt = Date.now();
+        if (nextEtag) lastEtag = nextEtag;
         return;
       }
       const json = JSON.parse(raw) as unknown;
       if (!isValidCatalog(json)) return;
       lastRawBody = raw;
+      if (nextEtag) lastEtag = nextEtag;
       lastFetchedAt = Date.now();
       dataSourceMode = 'api';
       catalogData = json;

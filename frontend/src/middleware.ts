@@ -4,9 +4,12 @@ import { catalogData, ensureCatalogFresh } from './data/source';
 const SKIP_PREFIXES = ['/_astro/', '/images/', '/heroes/', '/brand/', '/media/', '/api/'];
 
 function isSafeRedirectTarget(target: string): boolean {
-  if (!target) return false;
-  if (target.startsWith('/') && !target.startsWith('//')) return true;
-  return target.startsWith('https://') || target.startsWith('http://');
+  if (!target || target.length > 300 || target.includes('\\')) return false;
+  for (let i = 0; i < target.length; i++) {
+    const code = target.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) return false;
+  }
+  return target.startsWith('/') && !target.startsWith('//');
 }
 
 function normalizePath(pathname: string): string {

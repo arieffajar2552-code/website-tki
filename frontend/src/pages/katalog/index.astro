@@ -89,6 +89,11 @@ const buildHref = (params: Record<string, string>) => {
         <div><b>{totalUnits}</b><span>Tipe unit</span></div>
       </div>
     </div>
+    <div class="estate-line catalog-quick-actions">
+      <a class="estate-link" href="/simulasi-kpr/">Simulasi cicilan KPR</a>
+      <a class="estate-link" href="/promo/">Promo & program pembelian</a>
+      <a class="estate-link" href="/kontak/?minat=kunjungan#tulis-pesan">Jadwalkan survei</a>
+    </div>
 
     <form class="catalog-toolbar" method="get" action="/katalog/" role="search" aria-label="Cari dan saring properti">
       <label class="search-box">
@@ -136,7 +141,13 @@ const buildHref = (params: Record<string, string>) => {
     ) : (
       <div class="cluster-grid">
         {filteredClusters.map((place, i) => (
-          <article class="cluster-card" data-scroll-reveal>
+          <article
+            class="cluster-card"
+            data-cat={place.category}
+            data-sold={isSold(place) ? 'sold' : 'available'}
+            data-search={`${place.name} ${place.tagline} ${place.description} ${(place.units ?? []).map((u) => u.name).join(' ')}`.toLowerCase()}
+            data-scroll-reveal
+          >
             <a href={clusterUrl(place)}>
               <div class="estate-frame">
                 <Photo file={place.hero || 'edelweiss'} alt={'Tampak ' + place.name} eager={i < 3} card sizes="(max-width:640px) 92vw, (max-width:980px) 46vw, 30vw" />
@@ -169,7 +180,13 @@ const buildHref = (params: Record<string, string>) => {
     ) : (
       <div class="unit-grid">
         {pagedUnits.map(({ place, unit }) => (
-          <article class="unit-card" data-scroll-reveal>
+          <article
+            class="unit-card"
+            data-cat={place.category}
+            data-sold={isSold(place, unit) ? 'sold' : 'available'}
+            data-search={`${unit.name} ${place.name} ${place.tagline} ${unit.price_label ?? ''} ${unit.note ?? ''}`.toLowerCase()}
+            data-scroll-reveal
+          >
             <a href={clusterUrl(place, unit.slug)} class="estate-frame">
               <Photo file={unit.image || place.hero || 'edelweiss'} alt={unit.name + ' di ' + place.name} card sizes="(max-width:640px) 92vw, (max-width:980px) 46vw, 30vw" />
               <SoldBadge place={place} unit={unit} overlay />
@@ -183,6 +200,12 @@ const buildHref = (params: Record<string, string>) => {
             {unit.price_label && <p class="price">{unit.price_label}</p>}
             <div class="estate-line">
               <a class="estate-link" href={clusterUrl(place, unit.slug)}>Rincian unit</a>
+              {!isSold(place, unit) && (
+                <>
+                  <a class="estate-link" href={`/kontak/?cluster=${encodeURIComponent(place.slug)}&tipe=${encodeURIComponent(unit.name)}&minat=kunjungan#tulis-pesan`}>Jadwalkan survei</a>
+                  <a class="estate-link" href={`/simulasi-kpr/?klaster=${encodeURIComponent(place.slug)}&tipe=${encodeURIComponent(unit.slug)}`}>Simulasi KPR</a>
+                </>
+              )}
               {place.slug === 'gardenville' && unit.slug === 'flora' && (
                 <a class="estate-link" href="/cluster/gardenville/#tipe-flora">Tur 3D</a>
               )}
@@ -201,7 +224,55 @@ const buildHref = (params: Record<string, string>) => {
     )}
   </section>
 </SiteLayout>
+<script>
+  const form = document.querySelector<HTMLFormElement>('.catalog-toolbar');
+  if (form) {
+    const qInput = form.querySelector<HTMLInputElement>('input[name="q"]')!;
+    const jenisSel = form.querySelector<HTMLSelectElement>('select[name="jenis"]')!;
+    const statusSel = form.querySelector<HTMLSelectElement>('select[name="status"]')!;
+    const clusterCards = [...document.querySelectorAll<HTMLElement>('.cluster-card')];
+    const unitCards = [...document.querySelectorAll<HTMLElement>('.unit-card')];
+    const clusterCountEl = document.querySelector<HTMLElement>('#klaster-semua .estate-meta');
+    const unitCountEl = document.querySelector<HTMLElement>('#unit-semua .estate-meta');
+    const hasPager = Boolean(document.querySelector('.pager'));
+
+    function applyLiveFilter() {
+      if (hasPager) return;
+      const q = qInput.value.trim().toLowerCase();
+      const j = jenisSel.value;
+      const st = statusSel.value;
+
+      let cShown = 0;
+      for (const card of clusterCards) {
+        const ok =
+          (!j || card.dataset.cat === j) &&
+          (!st || card.dataset.sold === st) &&
+          (!q || (card.dataset.search ?? '').includes(q));
+        card.hidden = !ok;
+        if (ok) cShown++;
+      }
+      if (clusterCountEl) clusterCountEl.textContent = `${cShown} klaster`;
+
+      let uShown = 0;
+      for (const card of unitCards) {
+        const ok =
+          (!j || card.dataset.cat === j) &&
+          (!st || card.dataset.sold === st) &&
+          (!q || (card.dataset.search ?? '').includes(q));
+        card.hidden = !ok;
+        if (ok) uShown++;
+      }
+      if (unitCountEl) unitCountEl.textContent = `${uShown} tipe`;
+    }
+
+    qInput.addEventListener('input', applyLiveFilter);
+    jenisSel.addEventListener('change', () => form.requestSubmit());
+    statusSel.addEventListener('change', () => form.requestSubmit());
+    form.querySelector<HTMLSelectElement>('select[name="urut"]')?.addEventListener('change', () => form.requestSubmit());
+  }
+</script>
 <style>
+  .catalog-quick-actions { margin-top:8px }
   .catalog-hero { padding-top:calc(var(--nav-height) + clamp(32px,4.5vw,76px)); padding-bottom:clamp(32px,3.8vw,58px); background:linear-gradient(155deg,#e2eff9,#f7f9f5 62%) }
   .catalog-hero .estate-meta { color:var(--fern); display:block; margin-bottom:14px }
   .catalog-hero h1 { font-size:clamp(46px,6.2vw,112px); margin-bottom:16px }

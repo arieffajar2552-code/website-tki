@@ -43,7 +43,7 @@
     }
   }
 
-  @staticAssets path /_astro/* /images/* /heroes/* /brand/* /media/* /favicon.ico /robots.txt
+  @staticAssets path /_astro/* /images/* /heroes/* /brand/* /media/* /favicon.ico /manifest.webmanifest
   handle @staticAssets {
     root * /app/frontend/dist/client
     file_server

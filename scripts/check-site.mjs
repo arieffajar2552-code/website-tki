@@ -15,7 +15,7 @@ const newsCategories = [...new Set(catalog.articles.map(a =>
 const galleryCount = catalog.estateGallery?.length || 33;
 const galleryPages = Math.max(1, Math.ceil(galleryCount / 18));
 const paths = ['/', '/hunian/', '/komersial/', '/pengelolaan/', '/berita/', '/kontak/',
-  '/brosur/', '/peta/', '/katalog/', '/galeri/', '/faq/',
+  '/brosur/', '/peta/', '/katalog/', '/promo/', '/simulasi-kpr/', '/galeri/', '/faq/', '/kebijakan-privasi/',
   ...Array.from({ length: galleryPages }, (_, i) => `/galeri/hal/${i + 1}/`),
   ...Array.from({ length: newsPages }, (_, i) => `/berita/hal/${i + 1}/`),
   ...newsCategories.map(slug => `/berita/kategori/${slug}/`),
@@ -104,6 +104,12 @@ assert.match(garden, /class="enter"[^>]*>Lihat tipe rumah/);
 assert.match(pages.get('/'), /href="\/hunian\/#peta-kawasan"[^>]*>Model Rumah</);
 assert.match(garden, /class="stroll"[^>]*>Dari jalan</);
 const tour = garden.split('id="flora-tour"')[1].split('</dialog>')[0];
+assert.match(tour, /class="open-photos"/);
+for(const angle of ['makan','tamu']){
+  const image='/images/flora-studio-'+angle+'.960.webp';
+  assert(tour.includes('data-image="'+image+'?v=') && existsSync(join(root,image)), image+' tidak tersedia');
+  assert(!garden.includes('src="'+image) && !garden.includes('href="'+image), image+' dimuat terlalu awal');
+}
 assert.deepEqual([...tour.matchAll(/data-step="(-?1)"/g)].map(m=>m[1]),['-1','1']);
 for (const time of ['pagi','sore','malam']) assert(tour.includes('data-time="'+time+'"'));
 for(const texture of ['relief','langit','langit-mobile','surface','surface-mobile','daun-mobile']){

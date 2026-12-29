@@ -15,6 +15,7 @@ const places = home ? featuredClusters(allPlaces, 6) : allPlaces;
     <div class="estate-line">
       <a class="estate-link" href="/katalog/">{allPlaces.length > places.length ? `Semua properti (${allPlaces.length})` : 'Semua properti'}</a>
       <a class="estate-link" href={(home?'/hunian/':'')+'#bandingkan'}>Bandingkan rumah</a>
+      <a class="estate-link" href="/simulasi-kpr/">Simulasi KPR</a>
       <a class="estate-link" href="/brosur/">Brosur</a>
       <RailControls target="daftar-klaster" label="Klaster"/>
     </div>

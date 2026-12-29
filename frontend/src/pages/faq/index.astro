@@ -1,6 +1,7 @@
 ---
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import { catalogData } from '../../data/source';
+import { buildFaqJsonLd } from '../../lib/seo';
 import '../../styles/estate.css';
 
 const fallbackItems = [
@@ -19,8 +20,9 @@ const fallbackItems = [
 ];
 
 const items = catalogData.faqs?.length ? catalogData.faqs : fallbackItems;
+const faqSchema = buildFaqJsonLd(items);
 ---
-<SiteLayout title="Tanya Jawab" description="Kumpulan jawaban seputar hunian, ruang usaha, survei, brosur, dan pengelolaan Taman Kopo Indah V.">
+<SiteLayout title="Tanya Jawab" description="Kumpulan jawaban seputar hunian, ruang usaha, survei, brosur, dan pengelolaan Taman Kopo Indah V." jsonLd={faqSchema}>
   <section class="estate-block faq-page">
     <div class="estate-head">
       <div>

@@ -200,7 +200,7 @@ export default function ContactForm({ contact, clusters }: Props) {
         </details>
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13px', marginTop: '14px', cursor: 'pointer' }}>
           <input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} style={{ width: 'auto', marginTop: '3px' }} />
-          <span>Saya bersedia dihubungi tim pemasaran Taman Kopo Indah terkait pesan ini.</span>
+          <span>Saya bersedia dihubungi tim pemasaran Taman Kopo Indah terkait pesan ini sesuai <a href="/kebijakan-privasi/" style={{ textDecoration: 'underline', textUnderlineOffset: '3px' }}>Kebijakan Privasi</a>.</span>
         </label>
         {submitState.kind === 'error' && <p role="alert" style={{ color: '#991b1b', fontSize: '13px', marginTop: '10px' }}>{submitState.text}</p>}
         <div className="contact-form-submit">

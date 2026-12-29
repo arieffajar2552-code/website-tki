@@ -64,6 +64,7 @@ function updateWhatsAppLinks(marketing: LiveMarketing[]) {
   const byName = new Map(active.map((m) => [m.name.trim().toLowerCase(), m]));
 
   for (const anchor of document.querySelectorAll<HTMLAnchorElement>('a[href^="https://wa.me/"]')) {
+    if (anchor.closest('astro-island')) continue;
     const rawHref = anchor.getAttribute('href') ?? '';
     let url: URL;
     try {
@@ -100,6 +101,7 @@ export function initializeLiveSync(): () => void {
       const phoneLabel = typeof site.phone === 'string' && site.phone.trim() ? site.phone.trim() : null;
       if (telHref || phoneLabel) {
         for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="tel:"]')) {
+          if (a.closest('astro-island')) continue;
           if (telHref) a.setAttribute('href', `tel:${telHref}`);
           if (phoneLabel) replaceTextKeepIcons(a, phoneLabel);
         }
@@ -110,6 +112,7 @@ export function initializeLiveSync(): () => void {
         : null;
       if (email) {
         for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="mailto:"]')) {
+          if (a.closest('astro-island')) continue;
           const oldHref = a.getAttribute('href') ?? '';
           const queryIdx = oldHref.indexOf('?');
           const query = queryIdx >= 0 ? oldHref.slice(queryIdx) : '';
@@ -124,8 +127,6 @@ export function initializeLiveSync(): () => void {
       if (address) {
         const footerAddr = document.querySelector('.tki-footer-office > p:first-of-type');
         if (footerAddr) footerAddr.textContent = address;
-        const contactAddr = document.querySelector('.contact-office > a[href="#lokasi"]');
-        if (contactAddr) replaceTextKeepIcons(contactAddr, address);
       }
 
       if (Array.isArray(site.hours) && site.hours.length > 0) {
@@ -133,8 +134,6 @@ export function initializeLiveSync(): () => void {
         if (cleanHours.length > 0) {
           const footerHours = document.querySelector('.tki-footer-hours');
           if (footerHours) setLines(footerHours, cleanHours);
-          const contactHours = document.querySelector('.contact-office > p');
-          if (contactHours) setLines(contactHours, cleanHours);
         }
       }
 
@@ -147,6 +146,7 @@ export function initializeLiveSync(): () => void {
       const igUrl = safeHttps(site.instagram);
       if (igUrl) {
         for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href*="instagram.com"]')) {
+          if (a.closest('astro-island')) continue;
           a.setAttribute('href', igUrl);
         }
       }

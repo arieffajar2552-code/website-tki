@@ -268,6 +268,17 @@ const fragment = `
     sky=mix(sky,groundHaze,1.-smoothstep(-.093,-.033,h));
     return sky;
   }
+  // One material sample set serves the counter, media panel and porcelain.
+  // Warp stone veins in metres. Fade the hairline at a pixel footprint.
+  vec3 limestone(vec2 uv,float pixel){
+    vec3 slab=texture2D(relief,uv*.267).rgb-.5;
+    float warp=texture2D(relief,uv*.818).b-.5;
+    float cut=dot(uv,vec2(.712,-.396))+.12*slab.b+.043*warp;
+    float nearVein=abs(fract(cut)-.5);
+    float fine=1.-smoothstep(.0008,.0025+pixel,nearVein);
+    float soft=1.-smoothstep(.0,.038,nearVein);
+    return vec3(1.013,.995,.961)*(.998+.058*slab.b+.038*warp-.067*soft-.138*fine*.0025/(.0025+pixel));
+  }
   void main(){
     float late=period.x, night=period.y;
     float evening=.34*late+night;
@@ -305,9 +316,14 @@ const fragment = `
         if(any(greaterThan(abs(pos.xy),extent+vec2(.08)))) discard;
         vec2 grid=fract(pos.xy*.53+.25)-.5;
         float pin=1.-smoothstep(.021,.039,length(grid));
-        float pool=exp(-6.*dot(grid,grid));
-        vec3 plaster=mix(vec3(.93,.88,.81),vec3(.36,.328,.30),night);
-        gl_FragColor=vec4(plaster+amber*(pin+pool*(.082+.23*evening)),1.);
+        float pool=exp(-9.*dot(grid,grid));
+        vec2 edges=extent-abs(pos.xy);
+        float rim=min(edges.x,edges.y);
+        float cove=exp(-8.*abs(rim-.205));
+        vec3 plaster=mix(vec3(.899,.868,.811),vec3(.396,.356,.32),night);
+        float joint=1.-smoothstep(.002,.009,abs(rim-.267));
+        vec3 edge=vec3(1.,.71,.409)*(.19+.38*evening)*cove;
+        gl_FragColor=vec4(plaster*(.991-.135*joint)+edge+amber*(pin+pool*(.068+.18*evening)),1.);
         return;
       }
       vec2 xy=pos.xy;
@@ -345,6 +361,15 @@ const fragment = `
         lighting*=.84+.18*smoothstep(.3,.9,sampleLeaf.a);
         lighting+=vec3(.118,.096,.013)*thin*backlight*(.34+pigment.g);
         lighting+=vec3(.016,.025,.047)*(1.-tint.g);
+        // Warm, translucent tips against a cooler core. Reuse the street's
+        // baked sun projection so branches also shade one another.
+        if(shadowStep>0. && night<.99){
+          float shade=0.;
+          if(late<.999)shade+=(1.-late)*blocked(sunlightUV(pos,0.),0.,pos.z);
+          if(late>.001)shade+=late*blocked(sunlightUV(pos,1.),1.,pos.z);
+          lighting*=mix(vec3(1.121,1.122,.993),vec3(.661,.767,.835),shade*(1.-night));
+          lighting+=vec3(.058,.049,.008)*thin*(1.-shade);
+        }
       }
       if(extent.x>20. && shadowStep>0. && mat==20. && night<.999){
         float canopyShade=mix(blocked(sunlightUV(pos,0.),0.,pos.z),blocked(sunlightUV(pos,1.),1.,pos.z),late);
@@ -447,7 +472,7 @@ const fragment = `
       float brushed=texture2D(relief,vec2(pos.z*2.7,(pos.x+pos.y)*.076)).r;
       float card=smoothstep(.71,.944,-r.y)*smoothstep(-.32,.14,r.z);
       vec3 steel=mix(vec3(.17,.145,.113),vec3(.64,.672,.69),smoothstep(-.11,.33,r.z));
-      base=base*.57+steel*.49+.19*sheen+.144*(brushed-.5)+.22*card;
+      base=base*.57+steel*.49+.19*sheen+.083*(brushed-.5)+.22*card;
       base+=vec3(1.,.88,.76)*pow(max(0.,dot(r,normalize(vec3(-.16,.22,.94)))),28.)*.29;
     }
     if(inside && !mapped && !fabric && mat==1.){
@@ -588,28 +613,39 @@ const fragment = `
       color+=evening*(.18+falloff*.32)*base*vec3(1.,.8,.57);
     }
     if(inside && mapped && floor(tint.r*255.+.5)==11.){
-      // Quarter-sawn oak boards in staggered lengths, sharing the original sun map.
-      float row=floor(pos.x*5.4);
-      float shift=fract(row*.38196);
-      vec2 board=vec2(pos.x*5.4,pos.y*.574+shift);
-      vec2 planks=fract(board);
-      vec2 joint=min(planks,1.-planks)*vec2(.185,1.74);
-      // Widen subpixel seams while reducing their strength in the cutaway.
-      float footprint=clamp(distance(eye,pos)/max(1.,viewport.y),.001,.024);
-      float gap=(1.-smoothstep(0.,.0028+footprint,min(joint.x,joint.y)))*.0037/(.0028+footprint);
-      float drift=fract(shift*4.62+floor(board.y)*.286);
-      float fibres=texture2D(relief,pos.xy*vec2(1.13,.32)+vec2(shift,drift)).r;
-      float vein=texture2D(relief,pos.xy*vec2(2.83,.54)+drift).r;
-      float grainValue=.955+.115*drift+.34*(fibres-.5)+.2*(vein-.5);
-      color*=vec3(.841,.672,.506)*grainValue*(1.-.46*gap);
-      color*=.946+.081*drift;
-      if(walkthrough){
-        vec3 oak=physicalSample(pos.xy*vec2(1.12,.56)+shift,vec2(0.));
-        vec3 gaze=normalize(eye-pos);
-        vec3 reflected=reflect(-gaze,normalize(vec3(.18*oak.xy,1.)));
-        float windowSheen=smoothstep(.54,1.,abs(reflected.y))*smoothstep(.06,.45,reflected.z);
-        color*=1.+.217*oak.b+.155*oak.g;
-        color+=vec3(.105,.109,.12)*windowSheen*(1.-night);
+      if(tint.b>.002){
+        // Large, polished stone tiles on both floors of the Flora show house.
+        vec2 coord=pos.xy/vec2(1.2,.6);
+        vec2 cell=fract(coord);
+        float footprint=clamp(distance(eye,pos)/max(1.,viewport.y),.0008,.024);
+        vec2 seam=min(cell,1.-cell)*vec2(1.2,.6);
+        float joint=1.-smoothstep(.0003,.0017+footprint,min(seam.x,seam.y));
+        float offset=fract(dot(floor(coord),vec2(.472,.327)));
+        color*=limestone(pos.xy+offset*2.3,footprint)*(.959+.035*offset-.225*joint*.002/(.002+footprint));
+      }else{
+        // Quarter-sawn oak boards in staggered lengths, sharing the original sun map.
+        float row=floor(pos.x*5.4);
+        float shift=fract(row*.38196);
+        vec2 board=vec2(pos.x*5.4,pos.y*.574+shift);
+        vec2 planks=fract(board);
+        vec2 joint=min(planks,1.-planks)*vec2(.185,1.74);
+        // Widen subpixel seams while reducing their strength in the cutaway.
+        float footprint=clamp(distance(eye,pos)/max(1.,viewport.y),.001,.024);
+        float gap=(1.-smoothstep(0.,.0028+footprint,min(joint.x,joint.y)))*.0037/(.0028+footprint);
+        float drift=fract(shift*4.62+floor(board.y)*.286);
+        float fibres=texture2D(relief,pos.xy*vec2(1.13,.32)+vec2(shift,drift)).r;
+        float vein=texture2D(relief,pos.xy*vec2(2.83,.54)+drift).r;
+        float grainValue=.955+.115*drift+.34*(fibres-.5)+.2*(vein-.5);
+        color*=vec3(.841,.672,.506)*grainValue*(1.-.46*gap);
+        color*=.946+.081*drift;
+        if(walkthrough){
+          vec3 oak=physicalSample(pos.xy*vec2(1.12,.56)+shift,vec2(0.));
+          vec3 gaze=normalize(eye-pos);
+          vec3 reflected=reflect(-gaze,normalize(vec3(.18*oak.xy,1.)));
+          float windowSheen=smoothstep(.54,1.,abs(reflected.y))*smoothstep(.06,.45,reflected.z);
+          color*=1.+.217*oak.b+.155*oak.g;
+          color+=vec3(.105,.109,.12)*windowSheen*(1.-night);
+        }
       }
     }
     if(walkthrough && inside) {
@@ -660,10 +696,25 @@ const fragment = `
             color*=vec3(.989,.997,1.)-spill*vec3(.043,.064,.089);
             color*=1.-.196*exp(-18.*max(.0,z-.085));
           }
-          if(hasBump)color*=mineral(uv,axis,view,late,night,surface==5.);
+          if(hasBump)color*=mix(vec3(1.),mineral(uv,axis,view,late,night,surface==5.),surface==5.?.32:.61);
+          if(surface==5.){
+            // Light grazing smooth limewash from the concealed LED at wall height.
+            float distanceToCove=max(0.,2.55-z);
+            float wash=exp(-distanceToCove*5.3);
+            color*=vec3(1.055,1.031,.995);
+            color+=vec3(1.,.719,.426)*wash*(.105+.22*evening);
+          }
         }else if(surface==4.){
           color*=.92+.31*(texture2D(relief,uv*1.82).b-.5);
           if(hasGarden)color*=turf(uv);
+        }else if(surface==8.){
+          // Satin enamel reflects a broad band of daylight across the doors.
+          vec3 normal=axis==0.?vec3(sign(view.x),0.,0.):axis==1.?vec3(0.,sign(view.y),0.):vec3(0.,0.,1.);
+          vec3 ray=reflect(-view,normal);
+          float grazing=1.-abs(dot(normal,view));
+          float band=1.-smoothstep(.02,.55,abs(ray.z+.17));
+          float light=band*(.19+.81*smoothstep(.2,.94,-ray.y));
+          color+=vec3(.075,.081,.092)*light*(1.-night)+vec3(.039,.033,.029)*grazing;
         }else if(surface==6. || surface==7.){
           // Dark glass and honed stone pick up the ceiling at grazing angles.
           vec3 normal=axis==0.?vec3(sign(view.x),0.,0.):axis==1.?vec3(0.,sign(view.y),0.):vec3(0.,0.,1.);
@@ -679,7 +730,8 @@ const fragment = `
           }else{
             vec3 stone=physicalSample(uv*.77,vec2(.5));
             float fleck=texture2D(relief,uv*2.13).b-.5;
-            color*=.978+.24*stone.b+.21*fleck;
+            color*=limestone(uv,.0015)*(.99+.094*stone.b+.06*fleck);
+            color+=vec3(.18,.146,.096)*smoothstep(.8,1.,abs(ray.y))*(1.-night);
             color+=vec3(.091,.083,.072)*(edge*edge+pin+.54*window);
           }
         }
@@ -697,10 +749,13 @@ const fragment = `
         float shine=exp(-34.*dot(reflected,reflected));
         color+=vec3(1.,.86,.68)*shine*.131*floorLight*(.45+evening);
       }
+      // A smaller fraction of the actual fixture mask remains on in daylight.
+      color+=max(0.,1.-night-.35*late)*intensity*vec3(.062,.036,.009)*(.32+base);
       color+=night*vec3(.117,.09,.061)*base;
       if(polished && floorLight>.8 && mapped && floor(tint.r*255.+.5)==11.){
         vec2 st=gl_FragCoord.xy/viewport;
-        vec2 blur=vec2(.0034,.008);
+        bool honed=tint.b>.002;
+        vec2 blur=honed?vec2(.0017,.004):vec2(.0034,.008);
         vec2 wobble=texture2D(relief,pos.xy*.36).gb-.5;
         st+=wobble*vec2(.002,.012);
         vec3 reflected=texture2D(reflectionMap,st).rgb*.32;
@@ -709,7 +764,9 @@ const fragment = `
         reflected+=texture2D(reflectionMap,st+vec2(blur.x,-blur.y)).rgb*.17;
         reflected+=texture2D(reflectionMap,st-vec2(blur.x,-blur.y)).rgb*.17;
         float grazing=1.-normalize(eye-pos).z;
-        color=mix(color,reflected*vec3(1.,.97,.92),.092+.295*grazing*grazing);
+        float fresnel=.095+.257*grazing*grazing;
+        if(honed)fresnel+=.086;
+        color=mix(color,reflected*vec3(1.,.97,.92),fresnel);
       }
       float attenuation=smoothstep(1.,7.2,length(pos-eye));
       color=mix(color,vec3(.87,.79,.65)-night*.5,.028*attenuation);
@@ -721,7 +778,7 @@ const fragment = `
       float indirect=1.-smoothstep(.18,.78,dot(color,vec3(.25,.65,.1)));
       color*=mix(vec3(1.),vec3(.963,.982,1.025),indirect*(1.-night));
       color=max(vec3(0.),(color-.39)*1.109+.386);
-      color*=mix(vec3(.995,1.,1.013),vec3(1.,.984,.95),min(1.,night+late));
+      color*=mix(vec3(1.02,1.008,.99),vec3(1.,.984,.95),min(1.,night+late));
       // A gentle lens falloff that does not darken the floor reflection twice.
       if(!mirrorPass){
         vec2 film=gl_FragCoord.xy/viewport-.5;
@@ -809,12 +866,15 @@ const fragment = `
         if(late>.001) shadow+=late*occlusion(pos,1.);
         // Keep the cool skylight in shade and let the warm light reach
         // individual driveways even though their geometry is instanced.
-        float daylightMix=(1.-night)*(mat==5.?.72:1.);
+        float daylightMix=(1.-night)*(mat==5.?.93:1.);
         color*=mix(vec3(1.),mix(vec3(1.066,1.044,1.016),vec3(.672,.726,.797),shadow),daylightMix);
       }
       if(walkthrough) {
         float haze=smoothstep(8.,41.,distance(eye,pos));
-        color=mix(color,mix(vec3(.79,.82,.79),vec3(.18,.24,.34),night),haze*.25);
+        color=mix(color,mix(vec3(.79,.82,.79),vec3(.18,.24,.34),night),haze*.19);
+        color=(color-.42)*1.048+.419;
+        vec2 film=gl_FragCoord.xy/viewport-.5;
+        color*=1.025-.183*dot(film,film);
       }
     }
     gl_FragColor=vec4(color,1.);
@@ -830,15 +890,17 @@ type Assets = {
 };
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 
-export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:AbortSignal, framing:HTMLElement, level:number, mode:()=>number) {
+export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:AbortSignal, framing:HTMLElement, level:number, mode:()=>number, onStair:(event:'enter'|'cross'|'land')=>void) {
   const street=!!assets.street;
-  const gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power'});
+  const handset=matchMedia('(max-width:760px), (pointer:coarse) and (max-height:900px)').matches;
+  const gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:handset?'low-power':'default'});
   if (!gl) throw new Error('WebGL tidak tersedia');
   // Closing the tour or switching types can cancel a fetch before the first draw.
   const release=()=>{ if(!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext() };
   signal.addEventListener('abort',release,{once:true});
-  const compact=matchMedia('(max-width:760px), (max-height:550px) and (pointer:coarse)').matches
-    || gl.getParameter(gl.MAX_TEXTURE_SIZE)<2048;
+  const compact=handset || gl.getParameter(gl.MAX_TEXTURE_SIZE)<2048;
+  const anisotropy=compact?null:gl.getExtension('EXT_texture_filter_anisotropic');
+  const maxAnisotropy=anisotropy?Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
   const request = async (url:string) => {
     const response = await fetch(url,{signal});
     if (!response.ok) throw new Error('Gagal memuat model Flora');
@@ -888,7 +950,8 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
   const end=12+count*14;
   const hullOffset=end+(solid+glass)*2;
   if (!count || !solid || hullOffset>=bytes.byteLength || (bytes.byteLength-hullOffset)%6) throw new Error('Model Flora tidak lengkap');
-  const hull=new Int16Array(bytes,hullOffset);
+  // Keep only the small framing hull after GPU upload, not the entire mesh buffer.
+  const hull=new Int16Array(bytes,hullOffset).slice();
   if(parallel){
     while(!signal.aborted && !gl.isContextLost() && !gl.getProgramParameter(program,parallel.COMPLETION_STATUS_KHR))
       await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
@@ -924,6 +987,10 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_WRAP_S,name==='skyTexture'?gl!.REPEAT:wrap);
     gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_WRAP_T,wrap);
     if(mip) gl!.generateMipmap(gl!.TEXTURE_2D);
+    // Keep the kerb, wood and foliage detailed at oblique desktop angles.
+    if(mip && anisotropy && ['ground','grain','relief','foliage'].includes(name)){
+      gl!.texParameterf(gl!.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,maxAnisotropy);
+    }
     gl!.uniform1i(loc(name),slot);
     if(name==='foliage') gl!.uniform1i(loc('hasGarden'),1);
     return texture;
@@ -992,24 +1059,47 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
   gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 
   let otherRow=false;
+  // Lot centres are sorted along local X, so the intersection with both
+  // side planes is an interval. Include roof edges, rotated crowns and wind.
+  let firstLot=0, endLot=8;
+  let planeX=0,planeY=0,otherX=0,otherY=0;
+  function selectLots(x:number,y:number,dir:number){
+    firstLot=0;
+    endLot=8;
+    if(!room)return;
+    const nx=dir*planeX,ny=dir*planeY,ox=dir*otherX,oy=dir*otherY;
+    const nearEdge=ny*y-4.1*Math.abs(nx)-7.7*Math.abs(ny);
+    const farEdge=oy*y-4.1*Math.abs(ox)-7.7*Math.abs(oy);
+    while(firstLot<endLot){
+      const dx=lots[2*firstLot+1]-x;
+      if(dx*nx>=nearEdge && dx*ox>=farEdge)break;
+      firstLot++;
+    }
+    while(endLot>firstLot){
+      const dx=lots[2*endLot-1]-x;
+      if(dx*nx>=nearEdge && dx*ox>=farEdge)break;
+      endLot--;
+    }
+  }
   function drawHouses(n:number,offset:number){
-    if(!n) return;
-    if(lotBuffer && instancing && (street || otherRow)){
-      instancing.drawElementsInstancedANGLE(gl!.TRIANGLES,n,gl!.UNSIGNED_SHORT,offset,8);
+    const row=street || otherRow;
+    if(!n || (row && firstLot===endLot)) return;
+    if(lotBuffer && instancing && row){
+      instancing.drawElementsInstancedANGLE(gl!.TRIANGLES,n,gl!.UNSIGNED_SHORT,offset,endLot-firstLot);
     }else {
-      for(let k=0;k<(street || otherRow?8:1);k++) {
-        if(street || otherRow) gl!.vertexAttrib2f(instance,lots[2*k],lots[2*k+1]);
+      for(let k=row?firstLot:0;k<(row?endLot:1);k++) {
+        if(row) gl!.vertexAttrib2f(instance,lots[2*k],lots[2*k+1]);
         gl!.drawElements(gl!.TRIANGLES,n,gl!.UNSIGNED_SHORT,offset);
       }
     }
   }
   function useLots(enable:boolean){
-    enable=enable && (street || otherRow);
+    enable=enable && (street || otherRow) && firstLot<endLot;
     if(lotBuffer && instancing){
       if(enable){
         gl!.bindBuffer(gl!.ARRAY_BUFFER,lotBuffer);
         gl!.enableVertexAttribArray(instance);
-        gl!.vertexAttribPointer(instance,2,gl!.FLOAT,false,0,0);
+        gl!.vertexAttribPointer(instance,2,gl!.FLOAT,false,0,firstLot*8);
       } else gl!.disableVertexAttribArray(instance);
       instancing.vertexAttribDivisorANGLE(instance,enable?1:0);
     }
@@ -1050,6 +1140,8 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
       gl!.uniform2f(bounds,26.4,14.55);
       bindLighting(block.light,block.mood);
     }
+    const savedFirst=firstLot,savedEnd=endLot;
+    selectLots(localX,localY,dir);
     block.walls();
     useLots(true);
     drawHouses(block.solid,0);
@@ -1057,6 +1149,8 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     drawHouses(block.glass,block.solid*2);
     gl!.disable(gl!.BLEND);
     useLots(false);
+    firstLot=savedFirst;
+    endLot=savedEnd;
     if(block.verge){
       block.verge();
       gl!.drawElements(gl!.TRIANGLES,block.indices,gl!.UNSIGNED_SHORT,street?carIndex*2:0);
@@ -1131,7 +1225,7 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
   function renderMirror(){
     if(!mirrorBuffer || !mirrorDepth || !mirrorTex || !room) return false;
     const w=fullWidth,h=fullHeight;
-    const factor=Math.min(.5,Math.sqrt((compact?55000:162000)/(w*h)));
+    const factor=Math.min(.55,Math.sqrt((compact?55000:276000)/(w*h)));
     const mw=Math.ceil(w*factor),mh=Math.ceil(h*factor);
     gl!.activeTexture(gl!.TEXTURE7);
     gl!.bindFramebuffer(gl!.FRAMEBUFFER,mirrorBuffer);
@@ -1165,7 +1259,9 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     gl!.bindTexture(gl!.TEXTURE_2D,mirrorTex);
     return probeOK;
   }
-  const walk=level===1 || level===2 ? roomWalk(assets.mesh,canvas,signal,draw):undefined;
+  const walk=level===1 || level===2 ? roomWalk(assets.mesh,canvas,signal,draw,level,()=>onStair('enter')):undefined;
+  const stairs=walk?.stairs;
+  let passage:ReturnType<NonNullable<typeof stairs>['journey']>|undefined;
   const portrait=street && canvas.clientWidth<canvas.clientHeight*.8;
   const initial={yaw:portrait ? -1.05 : street ? -.56 : level===3 ? -.53 : level ? -.27 : .29,pitch:portrait ? .76 : street ? .37 : level===3 ? .55 : level ? 1.06 : .21,zoom:1,x:0,y:0};
   const camera={...initial}, goal={...initial};
@@ -1176,10 +1272,11 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
   let target=dusk(mode()),startLight=[...target],lit=[...target],change=0;
   let frame=0, arrival=0, lastFrame=0;
   let fitWidth=1,fitHeight=1,centerX=0,centerY=0;
-  let fullWidth=0,fullHeight=0,slowFrames=0,fullResolution=true;
-  function setResolution(full:boolean){
-    const factor=full?1:.72;
-    fullResolution=full;
+  let fullWidth=0,fullHeight=0,pressure=0,detail=0,restoreTimer=0;
+  let moving=false;
+  function setResolution(tier:number){
+    detail=tier;
+    const factor=tier===0?1:tier===1?.76:.57;
     const w=Math.max(1,Math.round(fullWidth*factor)),h=Math.max(1,Math.round(fullHeight*factor));
     if(canvas.width===w && canvas.height===h) return;
     canvas.width=w;
@@ -1210,10 +1307,13 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
   function render(){
     frame=0;
     const now=performance.now();
-    // Reduce pixel load on sustained slow frames only. Always settle at full resolution.
     const elapsed=now-lastFrame;
-    slowFrames=!windFrame && elapsed>23 && elapsed<250 ? slowFrames+1 : 0;
     const onlyWind=windFrame;
+    // Ignore stationary wind, first paint, and pauses between gestures.
+    // Track missed deadlines across alternating short and long frames too.
+    if(moving && !onlyWind && elapsed<250){
+      pressure=clamp(pressure+(elapsed>36?2:elapsed>23?1:-.65),0,6);
+    }else pressure=0;
     breeze(clamp(elapsed,1,86));
     windFrame=false;
     const dt=clamp(elapsed,1,48);
@@ -1239,10 +1339,39 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
       if(t<1) again=true;
       else arrival=0;
     }
+    const stair=passage?.(dt,motion.matches);
+    if(stair){
+      const {x,y,pitch,yaw}=stair;
+      room={x,y,pitch,yaw};
+      Object.assign(goal,{pitch,yaw,zoom:1,x:0,y:0});
+      Object.assign(camera,goal);
+      if(!stair.done)again=true;
+      else {
+        passage=undefined;
+        if(stair.incoming)walk?.begin(room);
+        queueMicrotask(()=>{if(!signal.aborted)onStair(stair.incoming?'land':'cross')});
+      }
+    }
     const {yaw,pitch,zoom}=camera;
     if(room && walk?.step(dt,yaw)) again=true;
     const a=Math.cos(yaw),b=Math.sin(yaw), c=Math.cos(pitch),d=Math.sin(pitch);
-    if(fullResolution && slowFrames>=4 && (again || travel) && fullWidth*fullHeight>280000) setResolution(false);
+    moving=again || points.size>0;
+    if(moving){
+      window.clearTimeout(restoreTimer);
+      restoreTimer=0;
+      if(pressure>=4 && detail<(compact?2:1) && canvas.width*canvas.height>280000){
+        setResolution(detail+1);
+        pressure=0;
+      }
+    }else if(detail && !restoreTimer){
+      // Do not reallocate the drawing buffer twice between nearby touch events.
+      restoreTimer=window.setTimeout(()=>{
+        restoreTimer=0;
+        if(signal.aborted || gl!.isContextLost())return;
+        setResolution(0);
+        wake();
+      },115);
+    }
     const aspect=fullWidth/fullHeight;
     if(!room){
       const distance=street?68:level?20:28;
@@ -1266,8 +1395,14 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     }
     gl!.uniform1i(uniforms.walk,room?1:0);
     let roomX=0,roomY=0;
+    const roomZ=street?-1.96:.89+(stair?.rise??0);
     const focus=zoom*clamp(1.06*aspect,.82,street?1.42:1.495);
+    const cone=!room || focus*c<=Math.abs(d)?Math.PI*2:Math.atan2(aspect,focus*c-Math.abs(d))+.055;
     if(room) {
+      // Enclose the projected view even when the visitor looks up or down.
+      const s=cone<Math.PI/2?Math.sin(cone):0,k=cone<Math.PI/2?Math.cos(cone):0;
+      planeX=-b*s+a*k;planeY=a*s+b*k;
+      otherX=-b*s-a*k;otherY=a*s-b*k;
       gl!.uniform2f(uniforms.scale,focus/aspect,focus);
       gl!.uniform2f(uniforms.offset,0,0);
       let {x,y}=walk?.position ?? room;
@@ -1280,11 +1415,7 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
         else travel=undefined;
       }
       roomX=x;roomY=y;
-      gl!.uniform3f(uniforms.eye,x,y,street?-1.96:.89);
-    }
-    if(!again && !fullResolution) {
-      slowFrames=0;
-      setResolution(true);
+      gl!.uniform3f(uniforms.eye,x,y,roomZ);
     }
     gl!.uniform3f(uniforms.right,a,b,0);
     gl!.uniform3f(uniforms.up,-b*d,a*d,c);
@@ -1295,7 +1426,7 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     house();
     gl!.uniform2f(viewSize,canvas.width,canvas.height);
     // This pass contains only the static room. Reuse it for wind-only frames.
-    const mirror=fullResolution && (onlyWind && probeOK || renderMirror());
+    const mirror=!stair && detail===0 && (onlyWind && probeOK || renderMirror());
     gl!.uniform1i(polished,mirror?1:0);
     if(!room || !street){
       if(!room) gl!.enable(gl!.BLEND);
@@ -1304,6 +1435,7 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
       gl!.uniform1i(uniforms.floor,0);
       gl!.disable(gl!.BLEND);
     }
+    if(street)selectLots(roomX,roomY,1);
     useLots(true);
     drawHouses(solid,0);
     let treesVisible=street;
@@ -1316,14 +1448,13 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
           gl!.uniform1i(lawnPass,0);
         }
         // Cull the opposite half of the neighborhood as the visitor turns.
-        const cone=focus*c<=Math.abs(d)?Math.PI*2:Math.atan2(aspect,focus*c-Math.abs(d))+.055;
         if(street){
           if(Math.abs(Math.atan2(-b,-a))<Math.PI/2+cone)drawRow(roomX,roomY,-1.96,-1);
         }else{
           for(let dir=-1;dir<=1;dir+=2){
             if(!walk || walk.visible(roomX,roomY,dir,Math.atan2(-b,a*dir),cone)){
               treesVisible=true;
-              drawRow(roomX,roomY,.89,dir);
+              drawRow(roomX,roomY,roomZ,dir);
             }
           }
         }
@@ -1376,10 +1507,11 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     fitHeight=framing.clientHeight/h || 1;
     centerX=2*framing.offsetLeft/w+fitWidth-1;
     centerY=1-2*framing.offsetTop/h-fitHeight;
-    const ratio=Math.min(devicePixelRatio,2,Math.sqrt((compact?870000:2300000)/(w*h)));
+    const density=compact?devicePixelRatio:Math.max(1.2,devicePixelRatio);
+    const ratio=Math.min(density,2,Math.sqrt((compact?870000:3100000)/(w*h)));
     fullWidth=Math.max(1,Math.round(w*ratio));
     fullHeight=Math.max(1,Math.round(h*ratio));
-    setResolution(true);
+    setResolution(0);
     draw();
   }
   const observer=new ResizeObserver(resize);
@@ -1402,13 +1534,25 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     draw();
   }
   const controls={
+    stairs:(incoming:boolean,manual:boolean)=>{
+      if(!stairs || !walk)return false;
+      const current=walk.position;
+      passage=stairs.journey(incoming,manual && current ? {...current,yaw:camera.yaw,pitch:camera.pitch}:undefined);
+      walk.begin();
+      arrival=0;
+      if(assets.neighborhood)loadNeighborhood(assets.neighborhood);
+      draw();
+      return true;
+    },
     look:(point?:number[])=>{
+      passage=undefined;
       arrival=0;
       const [x,y,tx,ty,pitch]=point || [];
       const previous=room;
       room=point?{x,y,yaw:Math.atan2(x-tx,ty-y),pitch}:undefined;
       Object.assign(goal,initial,room?{pitch:room.pitch,yaw:room.yaw}:null);
       walk?.begin(room);
+      if(room && assets.neighborhood) loadNeighborhood(assets.neighborhood);
       if(street && previous && room && !motion.matches){
         const now=performance.now();
         const t=travel?clamp((now-travel.start)/850,0,1):1;
@@ -1446,6 +1590,8 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
   };
   canvas.addEventListener('pointerdown',event=>{
     if (event.button!==0 || points.size>=2) return;
+    window.clearTimeout(restoreTimer);
+    restoreTimer=0;
     canvas.setPointerCapture(event.pointerId);
     points.set(event.pointerId,event);
     canvas.focus({preventScroll:true});
@@ -1463,7 +1609,9 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     } else adjust((prev.clientX-event.clientX)*.009,(event.clientY-prev.clientY)*.005);
   },{signal});
   for(const type of ['lostpointercapture','pointerup','pointercancel'] as const)
-    canvas.addEventListener(type,e=>points.delete(e.pointerId),{signal});
+    canvas.addEventListener(type,e=>{
+      if(points.delete(e.pointerId) && !points.size && detail)draw();
+    },{signal});
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();
     const rect=canvas.getBoundingClientRect();
@@ -1485,6 +1633,7 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
   signal.removeEventListener('abort',release);
   signal.addEventListener('abort',()=>{
     cancelAnimationFrame(frame);
+    window.clearTimeout(restoreTimer);
     window.clearTimeout(windTimer);
     presence.disconnect();
     observer.disconnect();
@@ -1509,8 +1658,8 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
     gl.uniform1i(loc('hasBump'),1);
     draw();
   }).catch(()=>{ /* Flat normal and existing diffuse texture remain usable. */ });
-  const sky=assets.neighborhood?.skySmall ?? (compact?assets.street?.skySmall:assets.street?.sky);
-  if(sky){
+  function loadSky(sky:string){
+    if(!gl)return;
     void decode(sky).then(source=>{
       if(signal.aborted || gl.isContextLost()) return;
       upload('skyTexture',source,6);
@@ -1518,17 +1667,29 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
       draw();
     }).catch(()=>{ /* Keep the procedural sky. */ });
   }
-  const neighborhood=assets.neighborhood;
-  if(neighborhood){
+  if(assets.street) loadSky(compact?assets.street.skySmall:assets.street.sky);
+  let loadingNeighborhood=false;
+  function loadNeighborhood(neighborhood:NonNullable<Assets['neighborhood']>){
+    if(!gl || loadingNeighborhood || block || signal.aborted)return;
+    loadingNeighborhood=true;
+    loadSky(compact?neighborhood.skySmall:neighborhood.sky);
     // Load the view independently of the interior. Use the same URLs as the
     // map and the smaller textures at this distance, even on desktop.
     void Promise.all([mesh(neighborhood.house),mesh(neighborhood.mesh,true),
       decode(neighborhood.light),decode(neighborhood.mood),decode(neighborhood.small),
-      decode(compact?assets.leavesSmall:assets.leaves)]).then(([unit,land,bake,lights,ground,trees])=>{
+      decode(compact?assets.leavesSmall:assets.leaves)]).then(async ([unit,land,bake,lights,ground,trees])=>{
       if(signal.aborted || gl.isContextLost())return;
       const [nv,ns,ng]=new Uint32Array(unit,0,3);
       const [nl,ni]=new Uint32Array(land,0,2);
-      if(!nv || !nl || 12+nv*14+(ns+ng)*2>unit.byteLength || 12+nl*14+ni*2>land.byteLength)return;
+      if(!nv || !nl || 12+nv*14+(ns+ng)*2>unit.byteLength || 12+nl*14+ni*2>land.byteLength)throw new Error('Model kawasan tidak lengkap');
+      // Split large texture uploads over separate frames on phones. Keep the
+      // room's light maps bound until both exterior buffers are ready.
+      upload('ground',ground,2);
+      if(compact)await new Promise<number>(requestAnimationFrame);
+      if(signal.aborted || gl.isContextLost())return;
+      upload('foliage',trees,3);
+      if(compact)await new Promise<number>(requestAnimationFrame);
+      if(signal.aborted || gl.isContextLost())return;
       block={
         walls:geometry(new Uint8Array(unit,12,nv*14),new Uint16Array(unit,12+nv*14,ns+ng)),
         solid:ns,glass:ng,
@@ -1536,11 +1697,9 @@ export async function loadFlora(canvas:HTMLCanvasElement, assets:Assets, signal:
         indices:ni,light:upload('light',bake,0),mood:upload('illumination',lights,1)
       };
       bindLighting(mainLight,mainMood);
-      upload('ground',ground,2);
-      upload('foliage',trees,3);
       gl.uniform1f(loc('windowLevel'),level);
       if(room)draw();
-    }).catch(()=>{ /* Keep the procedural landscape when the street is unavailable. */ });
+    }).catch(()=>{ loadingNeighborhood=false; /* Retry on the next room selection. */ });
   }
   // Wait for a successful first draw and a paint opportunity before lifting the clouds.
   await new Promise<void>(resolve=>{
