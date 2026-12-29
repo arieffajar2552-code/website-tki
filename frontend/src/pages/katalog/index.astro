@@ -90,7 +90,6 @@ const buildHref = (params: Record<string, string>) => {
       </div>
     </div>
     <div class="estate-line catalog-quick-actions">
-      <a class="estate-link" href="/simulasi-kpr/">Simulasi cicilan KPR</a>
       <a class="estate-link" href="/promo/">Promo & program pembelian</a>
       <a class="estate-link" href="/kontak/?minat=kunjungan#tulis-pesan">Jadwalkan survei</a>
     </div>
@@ -201,10 +200,7 @@ const buildHref = (params: Record<string, string>) => {
             <div class="estate-line">
               <a class="estate-link" href={clusterUrl(place, unit.slug)}>Rincian unit</a>
               {!isSold(place, unit) && (
-                <>
-                  <a class="estate-link" href={`/kontak/?cluster=${encodeURIComponent(place.slug)}&tipe=${encodeURIComponent(unit.name)}&minat=kunjungan#tulis-pesan`}>Jadwalkan survei</a>
-                  <a class="estate-link" href={`/simulasi-kpr/?klaster=${encodeURIComponent(place.slug)}&tipe=${encodeURIComponent(unit.slug)}`}>Simulasi KPR</a>
-                </>
+                <a class="estate-link" href={`/kontak/?cluster=${encodeURIComponent(place.slug)}&tipe=${encodeURIComponent(unit.name)}&minat=kunjungan#tulis-pesan`}>Jadwalkan survei</a>
               )}
               {place.slug === 'gardenville' && unit.slug === 'flora' && (
                 <a class="estate-link" href="/cluster/gardenville/#tipe-flora">Tur 3D</a>

@@ -18,9 +18,9 @@ const programs = [
   {
     badge: 'Program Pembelian',
     title: 'Konsultasi KPR & Skema Cara Bayar',
-    copy: 'Dapatkan simulasi uang muka (DP), perbandingan program suku bunga bank rekanan, serta opsi pembayaran bertahap sesuai klaster pilihan Anda.',
-    primaryLabel: 'Hitung simulasi KPR',
-    primaryHref: '/simulasi-kpr/',
+    copy: 'Dapatkan penjelasan uang muka (DP), program suku bunga bank rekanan, serta opsi pembayaran bertahap sesuai klaster pilihan Anda.',
+    primaryLabel: 'Konsultasi cara bayar',
+    primaryHref: '/kontak/?minat=rumah#tulis-pesan',
     secondaryLabel: 'Tanya promo via WhatsApp',
     secondaryHref: whatsapp('saya ingin menanyakan promo cara bayar dan program KPR yang sedang berlaku di Taman Kopo Indah V.'),
     external: true,
@@ -57,7 +57,7 @@ const programs = [
       </div>
       <div class="estate-line">
         <a class="estate-link" href={whatsapp('saya ingin mendapatkan informasi promo dan pricelist terbaru Taman Kopo Indah V.')} target="_blank" rel="noopener noreferrer">Klaim info via WhatsApp</a>
-        <a class="estate-link" href="/simulasi-kpr/">Simulasi KPR</a>
+        <a class="estate-link" href="/katalog/?status=available">Lihat katalog unit</a>
       </div>
     </div>
 
@@ -125,7 +125,7 @@ const programs = [
           <p>{place.tagline}</p>
           <div class="estate-line">
             <a class="estate-link" href={`/kontak/?cluster=${encodeURIComponent(place.slug)}&minat=kunjungan#tulis-pesan`}>Jadwalkan survei</a>
-            <a class="estate-link" href={`/simulasi-kpr/?klaster=${encodeURIComponent(place.slug)}`}>Simulasi KPR</a>
+            <a class="estate-link" href={`/cluster/${place.slug}/`}>Lihat rincian</a>
           </div>
         </article>
       ))}

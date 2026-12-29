@@ -2,6 +2,7 @@
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import Photo from '../../components/Photo.astro';
 import PlanViewer from '../../components/PlanViewer.astro';
+import ElaraFilm from '../../components/ElaraFilm.astro';
 import FloraButton from '../../components/FloraButton.astro';
 import { publications, unitSheet } from '../../data/brochures';
 import RailControls from '../../components/RailControls.astro';
@@ -103,7 +104,7 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
             ? <p class="variation">{unit.note}</p>
             : (unit.slug==='calista' && <p class="variation">Luas bangunan 72 m² untuk tanah 66 m², atau 83 m² untuk tanah 72 m². Denah yang ditampilkan untuk lahan 6 × 11 m.</p>)}
           <div class="estate-line">
-            {slug==='gardenville' && unit.slug==='flora' && <FloraButton />}
+            {slug==='gardenville' && (unit.slug==='flora' || unit.slug==='elara') && <FloraButton model={unit.slug} />}
             {plan && <a class="estate-link" aria-label={'Perbesar denah '+unit.name} data-plan={'Denah '+unit.name} href={photo(plan,1600)}>Perbesar denah</a>}
             {sheet && <a class="estate-link" href={sheet} target="_blank" rel="noopener" data-astro-prefetch="false" aria-label={'Buka brosur '+unit.name+' di tab baru'}>Brosur PDF</a>}
             {isSold(place,unit)
@@ -111,7 +112,6 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
               : <>
                   <a class="estate-link" aria-label={'Tanya via WhatsApp tentang '+unit.name} href={whatsapp('saya ingin mengetahui ketersediaan tipe '+unit.name+' di '+name+'.')} target="_blank" rel="noopener">Tanya via WhatsApp</a>
                   <a class="estate-link" href={'/kontak/?cluster='+encodeURIComponent(slug)+'&tipe='+encodeURIComponent(unit.name)+'&minat=kunjungan#tulis-pesan'}>Jadwalkan survei</a>
-                  <a class="estate-link" href={'/simulasi-kpr/?klaster='+encodeURIComponent(slug)+'&tipe='+encodeURIComponent(unit.slug)}>Simulasi KPR</a>
                 </>}
           </div>
         </div>
@@ -123,6 +123,7 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
             <Photo file={plan} alt={'Denah lengkap '+unit.name} sizes="(max-width:760px) 38vw, 23vw"/>
           </a>}
         </div>
+        {slug==='gardenville' && unit.slug==='elara' && <ElaraFilm />}
       </article>;
     })}
   </section>
@@ -184,6 +185,7 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
   .cover { height:clamp(390px,47vw,82svh) }
   .units nav { max-width:56% }
   article { display:grid; grid-template-columns:38% minmax(0,1fr); gap:6%; align-items:center; border-top:1px solid var(--rule); padding:clamp(30px,4vw,64px) 0 }
+  #tipe-elara { row-gap:clamp(26px,3vw,48px) }
   article:last-child { padding-bottom:0 }
   h3 { margin:0; font-size:clamp(28px,3vw,54px); line-height:1.1; letter-spacing:-.055em; font-weight:480 }
   dl { display:grid; grid-template-columns:1fr 1fr; gap:22px 15px; margin:32px 0 }

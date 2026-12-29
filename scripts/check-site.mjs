@@ -15,7 +15,7 @@ const newsCategories = [...new Set(catalog.articles.map(a =>
 const galleryCount = catalog.estateGallery?.length || 33;
 const galleryPages = Math.max(1, Math.ceil(galleryCount / 18));
 const paths = ['/', '/hunian/', '/komersial/', '/pengelolaan/', '/berita/', '/kontak/',
-  '/brosur/', '/peta/', '/katalog/', '/promo/', '/simulasi-kpr/', '/galeri/', '/faq/', '/kebijakan-privasi/',
+  '/brosur/', '/peta/', '/katalog/', '/promo/', '/galeri/', '/faq/',
   ...Array.from({ length: galleryPages }, (_, i) => `/galeri/hal/${i + 1}/`),
   ...Array.from({ length: newsPages }, (_, i) => `/berita/hal/${i + 1}/`),
   ...newsCategories.map(slug => `/berita/kategori/${slug}/`),
@@ -88,6 +88,10 @@ for (const [path,html] of pages) {
 }
 const garden = pages.get('/cluster/gardenville/');
 assert.match(garden, /id="tipe-flora"(?:(?!<\/article>)[\s\S])*data-flora="detail"/);
+const elara = garden.match(/<article id="tipe-elara"[^]*?<\/article>/)?.[0] ?? '';
+assert.match(elara, /data-flora="detail"[^>]*data-model="elara"/);
+assert.match(elara, /id="film-elara"[^]*?href="\/media\/elara\.mp4\?v=[\da-f]{16}"[^]*?<video\b[^>]*playsinline/);
+assert.match(pages.get('/'), /data-file="\/media\/elara\.mp4\?v=[\da-f]{16}"/);
 assert.match(pages.get('/brosur/'), /class="area-map"[^]*?data-flora="area"/);
 assert.match(garden, /class="block-map"[^]*?data-flora="block"/);
 assert.match(pages.get('/hunian/'), /id="klaster"[^]*?id="peta-kawasan"[^]*?class="atlas"[^]*?id="daftar-unit"/);
@@ -105,8 +109,13 @@ assert.match(pages.get('/'), /href="\/hunian\/#peta-kawasan"[^>]*>Model Rumah</)
 assert.match(garden, /class="stroll"[^>]*>Dari jalan</);
 const tour = garden.split('id="flora-tour"')[1].split('</dialog>')[0];
 assert.match(tour, /class="open-photos"/);
-for(const angle of ['makan','tamu']){
-  const image='/images/flora-studio-'+angle+'.960.webp';
+assert.match(tour, /class="tour-film"[^>]*data-file="\/media\/elara\.mp4\?v=[\da-f]{16}"/);
+assert.match(tour, /<video id="elara-cinema"[^>]*playsinline[^>]*preload="none"/);
+assert.doesNotMatch(tour, /<video[^>]*\ssrc=/);
+for(const image of [
+  ...['makan','tamu'].map(angle=>'/images/flora-studio-'+angle+'.960.webp'),
+  ...['keluarga','makan','kamar'].map(angle=>'/images/elara-'+angle+'.1200.webp'),
+]){
   assert(tour.includes('data-image="'+image+'?v=') && existsSync(join(root,image)), image+' tidak tersedia');
   assert(!garden.includes('src="'+image) && !garden.includes('href="'+image), image+' dimuat terlalu awal');
 }
@@ -269,7 +278,7 @@ assert(home.includes('Kunjungan dan') && home.includes('serah terima unit') && h
 assert(!home.includes('<dialog id="film-room"'));
 assert.equal((home.match(/href="\/media\/tradepoint\.mp4\?v=[\da-f]{16}#t=\d+"/g) ?? []).length, 3);
 assert.equal((home.match(/<video\b[^>]*\bplaysinline\b/g) ?? []).length, 4);
-for (const name of ['akses','taman','lingkungan','hunian','kawasan','tradepoint']) {
+for (const name of ['akses','taman','lingkungan','hunian','kawasan','tradepoint','elara','elara-mobile']) {
   const file = '/media/' + name + '.mp4';
   assert(files.has(file) && statSync(join(root,file)).size>1024, 'Video tidak ditemukan ' + file);
 }

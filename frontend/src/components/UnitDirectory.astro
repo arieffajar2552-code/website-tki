@@ -53,7 +53,6 @@ const floorOptions = [...new Set(units.map(u => Number(u.unit.floors) || 1))].so
             {place.slug==='gardenville' && unit.slug==='flora' && <FloraButton />}
             {unit.floorplan && <a href={photo(unit.floorplan,1600)} data-plan={'Denah '+unit.name} class="estate-link" aria-label={'Lihat denah '+unit.name+' di '+place.name}>Lihat denah</a>}
             {place.siteplan && <a href={photo(place.siteplan,1600)} data-plan={'Peta '+place.name} class="estate-link" aria-label={'Peta blok '+place.name}>Peta blok</a>}
-            {!isSold(place, unit) && <a href={'/simulasi-kpr/?klaster='+encodeURIComponent(place.slug)+'&tipe='+encodeURIComponent(unit.slug)} class="estate-link">Simulasi KPR</a>}
           </div>
           <div class="unit-cta-row">
             <a class="ask" href={clusterUrl(place,unit.slug)} aria-label={'Lihat rincian '+unit.name+' di '+place.name}>Lihat rincian <span aria-hidden="true">↗</span></a>

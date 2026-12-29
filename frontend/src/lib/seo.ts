@@ -72,7 +72,6 @@ export function buildBaseGraph(siteUrl: string, siteInfo: SiteData, pathname: st
       komersial: ['Komersial', '/komersial/'],
       katalog: ['Katalog Properti', '/katalog/'],
       promo: ['Promo & Program', '/promo/'],
-      'simulasi-kpr': ['Simulasi KPR', '/simulasi-kpr/'],
       pengelolaan: ['Pengelolaan', '/pengelolaan/'],
       berita: ['Berita', '/berita/'],
       brosur: ['Brosur', '/brosur/'],
@@ -80,7 +79,6 @@ export function buildBaseGraph(siteUrl: string, siteInfo: SiteData, pathname: st
       galeri: ['Galeri Kawasan', '/galeri/'],
       faq: ['Tanya Jawab', '/faq/'],
       kontak: ['Kontak', '/kontak/'],
-      'kebijakan-privasi': ['Kebijakan Privasi', '/kebijakan-privasi/'],
     };
     if (segments[0] === 'cluster' && segments.length >= 2) {
       items.push({ '@type': 'ListItem', position: 2, name: 'Katalog Properti', item: `${origin}/katalog/` });
