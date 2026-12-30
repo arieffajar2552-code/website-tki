@@ -66,7 +66,7 @@ for (const [path, html] of pages) {
       continue;
     }
     links++;
-    if (url.hash) assert(pages.get(url.pathname).includes('id="' + url.hash.slice(1) + '"'), path + ' â†’ ' + raw);
+    if (url.hash) assert(pages.get(url.pathname).includes('id="' + url.hash.slice(1) + '"'), path + ' → ' + raw);
   }
   for (const [, set] of html.matchAll(/\ssrcset="([^"]+)"/g)) {
     if (set.startsWith('data:image/')) continue;

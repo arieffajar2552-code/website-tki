@@ -35,7 +35,7 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
 ---
 <SiteLayout title={name} description={place.description} place={place} ogImage={photo(cover, 1600)} jsonLd={clusterSchema}>
   <div class="intro">
-    <a class="back" href={parent}>â† &nbsp; {residential?'Semua rumah':'Komersial'}</a>
+    <a class="back" href={parent}>← &nbsp; {residential?'Semua rumah':'Komersial'}</a>
     <div class="mast">
       <div>
         <h1>{name} <SoldBadge place={place}/></h1>
@@ -101,7 +101,7 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
             : (!residential && <p class="variation">Harga mulai Rp2,4 miliar. Hubungi tim pemasaran untuk informasi harga dan ketersediaan terbaru.</p>)}
           {unit.note
             ? <p class="variation">{unit.note}</p>
-            : (unit.slug==='calista' && <p class="variation">Luas bangunan 72 mÂ² untuk tanah 66 mÂ², atau 83 mÂ² untuk tanah 72 mÂ². Denah yang ditampilkan untuk lahan 6 Ã— 11 m.</p>)}
+            : (unit.slug==='calista' && <p class="variation">Luas bangunan 72 m² untuk tanah 66 m², atau 83 m² untuk tanah 72 m². Denah yang ditampilkan untuk lahan 6 × 11 m.</p>)}
           <div class="estate-line">
             {slug==='gardenville' && unit.slug==='flora' && <FloraButton />}
             {plan && <a class="estate-link" aria-label={'Perbesar denah '+unit.name} data-plan={'Denah '+unit.name} href={photo(plan,1600)}>Perbesar denah</a>}
@@ -115,7 +115,7 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
           </div>
         </div>
         <div class="pair">
-          <a class="estate-frame" href={photo(unit.image,1600)} data-plan={unit.name+' Â· '+name}>
+          <a class="estate-frame" href={photo(unit.image,1600)} data-plan={unit.name+' · '+name}>
             <Photo file={unit.image} reuseCover={unit.image === cover} alt={'Tampak depan '+unit.name} sizes="(max-width:760px) 52vw, 30vw"/>
           </a>
           {plan && <a class="drawing" data-plan={'Denah '+unit.name} href={photo(plan,1600)}>
@@ -135,7 +135,7 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
     <div class="photos" data-lenis-prevent-horizontal id="foto-klaster">
       {photos.map(({file,caption})=><a href={photo(file,1600)} data-plan={caption} data-scroll-reveal>
         <div class="estate-frame"><Photo file={file} alt={caption} sizes="(max-width:760px) 81vw, 36vw"/></div>
-        <span>{caption}<span aria-hidden="true">â†—</span></span>
+        <span>{caption}<span aria-hidden="true">↗</span></span>
       </a>)}
     </div>
   </section>}
@@ -159,7 +159,7 @@ const clusterSchema = buildClusterJsonLd(siteOrigin, place, `${siteOrigin}${phot
     </div>
   </section>}
   <a class="next" href={list.length>1 ? clusterUrl(next) : '/hunian/'} data-scroll-reveal>
-    <span class="estate-meta">Lihat juga</span><span>{list.length>1 ? next.name : 'Hunian'} â†—</span>
+    <span class="estate-meta">Lihat juga</span><span>{list.length>1 ? next.name : 'Hunian'} ↗</span>
   </a>
   <PlanViewer flora={slug==='gardenville'} />
 </SiteLayout>
